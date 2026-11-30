@@ -154,8 +154,8 @@ final class ShipmondoControllerTest extends TestCase
     }
 
     /**
-     * The page shows whether this shop's webhooks in Shipmondo match the ones the upload run keeps where an admin last
-     * registered them
+     * The page shows whether this shop's webhooks in Shipmondo match the wanted ones at the endpoint
+     * setono:sylius-shipmondo:register-webhooks or the Register webhooks button last registered them at
      *
      * @test
      */

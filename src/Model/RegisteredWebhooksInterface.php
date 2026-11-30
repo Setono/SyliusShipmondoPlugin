@@ -7,8 +7,10 @@ namespace Setono\SyliusShipmondoPlugin\Model;
 use Sylius\Component\Resource\Model\ResourceInterface;
 
 /**
- * A registration of the webhooks: the endpoint Shipmondo sends them to, and when they were last registered there. The
- * upload run registers the webhooks again at the endpoint of the latest registration
+ * A registration of the webhooks: the endpoint Shipmondo sends them to, and when they were last registered there.
+ * One is recorded each time setono:sylius-shipmondo:register-webhooks or the Register webhooks button on the admin's
+ * Shipmondo page registers the webhooks, and that page compares this shop's webhooks in Shipmondo at the endpoint of
+ * the latest registration
  */
 interface RegisteredWebhooksInterface extends ResourceInterface
 {

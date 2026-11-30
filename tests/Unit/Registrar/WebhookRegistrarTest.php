@@ -188,7 +188,8 @@ final class WebhookRegistrarTest extends TestCase
     }
 
     /**
-     * Two upload runs at once may both create a missing webhook, which would send the shop every such webhook twice
+     * Two registrations at once, e.g. the daily setono:sylius-shipmondo:register-webhooks and an admin's click on the
+     * Register webhooks button, may both create a missing webhook, which would send the shop every such webhook twice
      *
      * @test
      */

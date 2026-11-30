@@ -79,8 +79,8 @@ final class ShipmondoController extends AbstractController
             $this->logger->warning('Could not fetch the shipment templates from Shipmondo for the Shipmondo page', $shipmentTemplatesFailure->logContext());
         }
 
-        // this shop's webhooks are compared at the endpoint the upload run keeps them at, so only once an admin has
-        // registered them there
+        // this shop's webhooks are compared at the endpoint recorded when setono:sylius-shipmondo:register-webhooks or
+        // the Register webhooks button last registered them, so only when there is one
         $registeredWebhooks = $this->registeredWebhooksRepository->findLatest();
         $webhooksEndpoint = $registeredWebhooks?->getEndpoint();
         $webhookComparison = null;

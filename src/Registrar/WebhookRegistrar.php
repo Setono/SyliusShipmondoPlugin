@@ -19,8 +19,9 @@ use Webmozart\Assert\Assert;
 
 /**
  * Keeps this shop's webhooks in Shipmondo matching the wanted ones: one per action on the orders resource that a
- * webhook handler subscribes to, active and sent to the endpoint. It records each registration, whose endpoint the
- * upload run registers the webhooks again at, and which the admin's Shipmondo page shows
+ * webhook handler subscribes to, active and sent to the endpoint. setono:sylius-shipmondo:register-webhooks and the
+ * Register webhooks button on the admin's Shipmondo page register them with it. It records each registration, which
+ * that page shows, and the page passes the latest one's endpoint to compare()
  */
 final readonly class WebhookRegistrar implements WebhookRegistrarInterface
 {
