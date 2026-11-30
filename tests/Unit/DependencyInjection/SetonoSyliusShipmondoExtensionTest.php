@@ -37,10 +37,12 @@ use Setono\SyliusShipmondoPlugin\Webhook\OrderResolver;
 use Setono\SyliusShipmondoPlugin\Webhook\OrderResolverInterface;
 use Setono\SyliusShipmondoPlugin\Webhook\WebhookParser;
 use Setono\SyliusShipmondoPlugin\Workflow\OrderWorkflow;
+use Symfony\Component\DependencyInjection\Compiler\DecoratorServicePass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveClassPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Reference;
+use Tests\Setono\SyliusShipmondoPlugin\Unit\ScriptedHttpClient;
 
 /**
  * See examples of tests and configuration options here: https://github.com/SymfonyTest/SymfonyDependencyInjectionTest
@@ -182,6 +184,37 @@ final class SetonoSyliusShipmondoExtensionTest extends AbstractExtensionTestCase
         $this->load();
 
         $this->assertContainerBuilderHasServiceDefinitionWithArgument(GetPickupPointsAction::class, 2, new Reference(Client::class));
+    }
+
+    /**
+     * @test
+     */
+    public function a_shops_decorator_of_the_shipmondo_client_reaches_the_setup_provider(): void
+    {
+        $this->load();
+
+        // what the Shipmondo client is built from, which the framework and the environment give an application
+        $this->container->set('psr18.setono_sylius_shipmondo.http_client', (new ScriptedHttpClient())->respond(200, []));
+        $this->container->set('psr18.setono_sylius_shipmondo.pickup_points_http_client', new ScriptedHttpClient());
+        $this->setParameter('setono_sylius_shipmondo.api.username', 'username');
+        $this->setParameter('setono_sylius_shipmondo.api.key', 'key');
+        $this->setParameter('setono_sylius_shipmondo.api.sandbox', true);
+
+        $this->registerService(ClientDecoratorSpy::class, ClientDecoratorSpy::class)
+            ->setDecoratedService(Client::class)
+            ->setArguments([new Reference('.inner')]);
+
+        // as when the container is compiled
+        (new ResolveClassPass())->process($this->container);
+        (new DecoratorServicePass())->process($this->container);
+
+        $setupProvider = $this->container->get(SetupProviderInterface::class);
+        self::assertInstanceOf(SetupProviderInterface::class, $setupProvider);
+        self::assertSame([], $setupProvider->paymentGateways());
+
+        $decorator = $this->container->get(Client::class);
+        self::assertInstanceOf(ClientDecoratorSpy::class, $decorator);
+        self::assertSame(['paymentGateways'], $decorator->calls());
     }
 
     /**
