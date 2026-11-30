@@ -64,14 +64,14 @@ final class ShipmondoController extends AbstractController
         $shippingMethods = $this->shippingMethodRepository->findAll();
 
         /**
-         * @var list<PaymentGateway> $shipmondoPaymentMethods
+         * @var list<PaymentGateway> $paymentGateways
          */
-        $shipmondoPaymentMethods = [];
+        $paymentGateways = [];
 
         /**
-         * @var list<ShipmentTemplate> $shipmondoShipmentTemplates
+         * @var list<ShipmentTemplate> $shipmentTemplates
          */
-        $shipmondoShipmentTemplates = [];
+        $shipmentTemplates = [];
 
         // Each list is fetched on its own, so a list that couldn't be fetched doesn't keep the other one from being
         // mapped, and its table can say it couldn't be loaded instead of that Shipmondo has none. The page is still
@@ -80,7 +80,7 @@ final class ShipmondoController extends AbstractController
         $paymentGatewaysFailure = null;
 
         try {
-            $shipmondoPaymentMethods = $this->setupProvider->paymentGateways();
+            $paymentGateways = $this->setupProvider->paymentGateways();
         } catch (ShipmondoException $e) {
             $paymentGatewaysFailure = ShipmondoFailure::of($e);
 
@@ -90,7 +90,7 @@ final class ShipmondoController extends AbstractController
         $shipmentTemplatesFailure = null;
 
         try {
-            $shipmondoShipmentTemplates = $this->setupProvider->shipmentTemplates();
+            $shipmentTemplates = $this->setupProvider->shipmentTemplates();
         } catch (ShipmondoException $e) {
             $shipmentTemplatesFailure = ShipmondoFailure::of($e);
 
@@ -132,8 +132,8 @@ final class ShipmondoController extends AbstractController
         // todo this should be made using Symfony forms
         if ($savesPaymentMethods) {
             /**
-             * Example of posted array (the key is a Sylius payment method id, the value is a Shipmondo payment method id,
-             * or empty for none):
+             * Example of posted array (the key is a Sylius payment method id, the value is a payment gateway id, or empty
+             * for none):
              *
              * [
              *   1 => "1",
@@ -143,7 +143,7 @@ final class ShipmondoController extends AbstractController
              * @var array<int, string> $postedPaymentMethods
              */
             $postedPaymentMethods = $request->request->all('payment_methods');
-            foreach ($postedPaymentMethods as $paymentMethodId => $shipmondoPaymentMethodId) {
+            foreach ($postedPaymentMethods as $paymentMethodId => $paymentGatewayId) {
                 $paymentMethod = $this->paymentMethodRepository->find($paymentMethodId);
                 if (null === $paymentMethod) {
                     continue;
@@ -151,7 +151,7 @@ final class ShipmondoController extends AbstractController
 
                 Assert::isInstanceOf($paymentMethod, PaymentMethodInterface::class);
                 // the empty choice removes the mapping
-                $paymentMethod->setShipmondoId('' === $shipmondoPaymentMethodId ? null : (int) $shipmondoPaymentMethodId);
+                $paymentMethod->setShipmondoId('' === $paymentGatewayId ? null : (int) $paymentGatewayId);
                 $this->paymentMethodRepository->add($paymentMethod);
             }
         }
@@ -232,8 +232,8 @@ final class ShipmondoController extends AbstractController
         return $this->render('@SetonoSyliusShipmondoPlugin/admin/shipmondo/index.html.twig', [
             'paymentMethods' => $paymentMethods,
             'shippingMethods' => $shippingMethods,
-            'shipmondoPaymentMethods' => $shipmondoPaymentMethods,
-            'shipmondoShipmentTemplates' => $shipmondoShipmentTemplates,
+            'paymentGateways' => $paymentGateways,
+            'shipmentTemplates' => $shipmentTemplates,
             'paymentGatewaysFetched' => $paymentGatewaysFetched,
             'shipmentTemplatesFetched' => $shipmentTemplatesFetched,
             'stalePaymentGateways' => $stalePaymentGateways,

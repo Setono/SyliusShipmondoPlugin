@@ -35,10 +35,10 @@
                 {% if not paymentGatewaysFetched %}
                     <p>{{ 'setono_sylius_shipmondo.ui.payment_gateways_not_loaded'|trans }}</p>
                 {# a stale mapping stays removable, also when Shipmondo has no payment gateway left #}
-                {% elseif shipmondoPaymentMethods|length > 0 or stalePaymentGateways|length > 0 %}
+                {% elseif paymentGateways|length > 0 or stalePaymentGateways|length > 0 %}
                     <form method="post">
                         <input type="hidden" name="_csrf_token" value="{{ mappingsCsrfToken }}">
-                        <p>{{ (shipmondoPaymentMethods|length > 0 ? 'setono_sylius_shipmondo.ui.map_payment_methods_information' : 'setono_sylius_shipmondo.ui.map_payment_methods_empty_information')|trans|raw }}</p>
+                        <p>{{ (paymentGateways|length > 0 ? 'setono_sylius_shipmondo.ui.map_payment_methods_information' : 'setono_sylius_shipmondo.ui.map_payment_methods_empty_information')|trans|raw }}</p>
                         <table class="ui celled table">
                             <thead>
                             <tr>
@@ -53,8 +53,8 @@
                                     <td>
                                         <select name="payment_methods[{{ paymentMethod.id }}]" class="ui dropdown">
                                             <option value="">{{ 'setono_sylius_shipmondo.ui.select_shipmondo_payment_method'|trans }}</option>
-                                            {% for shipmondoPaymentMethod in shipmondoPaymentMethods %}
-                                                <option value="{{ shipmondoPaymentMethod.id }}" {% if shipmondoPaymentMethod.id == paymentMethod.shipmondoId %}selected{% endif %}>{{ shipmondoPaymentMethod.name }}</option>
+                                            {% for paymentGateway in paymentGateways %}
+                                                <option value="{{ paymentGateway.id }}" {% if paymentGateway.id == paymentMethod.shipmondoId %}selected{% endif %}>{{ paymentGateway.name }}</option>
                                             {% endfor %}
                                             {# a mapping to a payment gateway that no longer exists in Shipmondo is kept until the admin removes it #}
                                             {% if stalePaymentGateways[paymentMethod] is defined %}
@@ -132,10 +132,10 @@
                 {% if not shipmentTemplatesFetched %}
                     <p>{{ 'setono_sylius_shipmondo.ui.shipment_templates_not_loaded'|trans }}</p>
                 {# a stale mapping stays removable, also when Shipmondo has no shipment template left #}
-                {% elseif shipmondoShipmentTemplates|length > 0 or staleShipmentTemplates|length > 0 %}
+                {% elseif shipmentTemplates|length > 0 or staleShipmentTemplates|length > 0 %}
                     <form method="post">
                         <input type="hidden" name="_csrf_token" value="{{ mappingsCsrfToken }}">
-                        <p>{{ (shipmondoShipmentTemplates|length > 0 ? 'setono_sylius_shipmondo.ui.map_shipping_methods_information' : 'setono_sylius_shipmondo.ui.map_shipping_methods_empty_information')|trans|raw }}</p>
+                        <p>{{ (shipmentTemplates|length > 0 ? 'setono_sylius_shipmondo.ui.map_shipping_methods_information' : 'setono_sylius_shipmondo.ui.map_shipping_methods_empty_information')|trans|raw }}</p>
                         <table class="ui single line celled table">
                             <thead>
                             <tr>
@@ -151,8 +151,8 @@
                                         {# a select without a selected shipment template isn't submitted, so this says which shipping methods the form lists #}
                                         <input type="hidden" name="listed_shipping_methods[]" value="{{ shippingMethod.id }}">
                                         <select name="shipping_methods[{{ shippingMethod.id }}][]" class="ui fluid search dropdown" multiple>
-                                            {% for shipmondoShipmentTemplate in shipmondoShipmentTemplates %}
-                                                <option value="{{ shipmondoShipmentTemplate.id }}" {% if shippingMethod.hasAllowedShipmentTemplate(shipmondoShipmentTemplate) %}selected{% endif %}>{{ shipmondoShipmentTemplate.name }}</option>
+                                            {% for shipmentTemplate in shipmentTemplates %}
+                                                <option value="{{ shipmentTemplate.id }}" {% if shippingMethod.hasAllowedShipmentTemplate(shipmentTemplate) %}selected{% endif %}>{{ shipmentTemplate.name }}</option>
                                             {% endfor %}
                                             {# an allowed shipment template that no longer exists in Shipmondo is kept until the admin removes it #}
                                             {% for allowedShipmentTemplate in staleShipmentTemplates[shippingMethod] ?? [] %}

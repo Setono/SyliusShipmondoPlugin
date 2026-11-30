@@ -79,6 +79,8 @@ For most installations the required changes are:
   answer 403 (section 31)
 - note that creating a payment method or a shipping method in the admin now reminds the admin to map it on the admin
   Shipmondo page (section 32)
+- if you override the admin Shipmondo page's template, rename the variables that hold the payment gateways and the
+  shipment templates (section 33)
 
 The renamed SDK classes and the other class changes only matter if you extend the plugin.
 
@@ -732,8 +734,8 @@ lists in a cache across a worker's messages. Changed, only if you construct thes
 `staleShipmentTemplates[shippingMethod] ?? []`. Each is empty when the page couldn't fetch its list from Shipmondo. The
 warnings' texts are `setono_sylius_shipmondo.ui.stale_payment_gateways` and
 `setono_sylius_shipmondo.ui.stale_shipment_templates`. Show a table's form also when Shipmondo has none left but there
-are stale mappings (e.g. `shipmondoPaymentMethods|length > 0 or stalePaymentGateways|length > 0`), or a stale mapping
-can't be removed, and its warning or error is logged for every upload.
+are stale mappings (e.g. `paymentGateways|length > 0 or stalePaymentGateways|length > 0`, section 33), or a stale
+mapping can't be removed, and its warning or error is logged for every upload.
 
 ### 15. The admin Shipmondo page says when it couldn't fetch a list, instead of that Shipmondo has none
 
@@ -1508,6 +1510,23 @@ New translation keys: `setono_sylius_shipmondo.payment_method_not_mapped` and
 
 New: `EventSubscriber\RemindToMapNewMethodSubscriber`.
 
+### 33. The admin Shipmondo page's template gets the payment gateways and the shipment templates under their own names
+
+A Sylius payment method is mapped to a payment gateway in Shipmondo. In 1.x the admin Shipmondo page's template got the
+payment gateways as `shipmondoPaymentMethods`, though they aren't payment methods
+([#91](https://github.com/Setono/SyliusShipmondoPlugin/issues/91)). In 2.x it gets them as `paymentGateways`, and the
+shipment templates as `shipmentTemplates`, like the other variables about them (`paymentGatewaysFetched`,
+`stalePaymentGateways`, …). The page is unchanged: the same markup, form fields and translation keys.
+
+**If you override `@SetonoSyliusShipmondoPlugin/admin/shipmondo/index.html.twig`**, rename the variables. The old
+names are gone, with no alias, so a template that still reads them fails to render where Twig's `strict_variables` is
+on (by default in debug), and lists no payment gateway or shipment template otherwise.
+
+| 1.x | 2.x |
+|---|---|
+| `shipmondoPaymentMethods` | `paymentGateways` |
+| `shipmondoShipmentTemplates` | `shipmentTemplates` |
+
 ### Unchanged
 
 Shipping-method / payment-method mapping otherwise behaves as in 1.x. Everything else that changed is described
@@ -1523,5 +1542,6 @@ payment method and the payment gateway from the payments that paid the order, th
 Shipmondo, the `unlinked` Shipmondo state, retrying the upload of a failed order, the sales order lookup, recording
 and showing why an order's upload didn't go through, the order id prefix, the upload run's stop rules, the PHP 8.2
 requirement with the Shipmondo SDK's 2.0.0-rc.3, registering the webhooks by their difference, the CSRF tokens
-that registering the webhooks and saving the mappings in the admin take, and the reminder to map a new payment or
-shipping method.
+that registering the webhooks and saving the mappings in the admin take, the reminder to map a new payment or
+shipping method, and the names of the admin Shipmondo page's template variables for the payment gateways and the
+shipment templates.

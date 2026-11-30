@@ -235,7 +235,7 @@ The plugin extends these Sylius entities via traits:
 - **Order**: `OrderTrait` - adds the Shipmondo state, which owns the link to the sales order (`shipmondoId`), when it last changed (`shipmondoStateChangedAt`) and the Shipmondo failure that put the order in it (`shipmondoFailure`)
 - **Shipment**: `ShipmentTrait` - adds the chosen pickup point (`shipmondoPickupPoint`, the SDK's `PickupPoint`, see Pickup Points above)
 - **ShippingMethod**: `ShippingMethodTrait` - adds pickup point delivery flag and carrier code
-- **PaymentMethod**: `PaymentMethodTrait` - adds Shipmondo payment name
+- **PaymentMethod**: `PaymentMethodTrait` - adds `shipmondoId`, the id of the payment gateway the payment method is mapped to
 
 ### Key Services
 

@@ -9,7 +9,7 @@ use Sylius\Component\Core\Model\PaymentMethodInterface as BasePaymentMethodInter
 interface PaymentMethodInterface extends BasePaymentMethodInterface
 {
     /**
-     * The id of this payment method in Shipmondo (if it exists)
+     * The id of the payment gateway this payment method is mapped to, or null when it is mapped to none
      */
     public function getShipmondoId(): ?int;
 
