@@ -1,5 +1,7 @@
 # A sales order lookup settles every unlinked order, and a temporary failure to create the sales order makes the order unlinked
 
+_Partly superseded by [ADR 0004](0004-an-admin-links-an-order-whose-lookup-found-several-sales-orders.md): an admin links an order whose lookup found several sales orders to its own._
+
 Shipmondo has no idempotency key and accepts two sales orders with the same order id. A temporary failure of the call that creates the sales order (a 5xx, or no answer, e.g. a timeout) used to put the order back to pending. If Shipmondo had created the sales order before the failure, the next upload run created a second one, which could be shipped twice. Such an upload now makes the order unlinked, as an unread success does, so unlinked means "Shipmondo *may* have a sales order for the order" instead of "most likely has" (ADR 0002). Each upload run looks up the sales order of every order that has been unlinked for at least ten minutes, by the exact order id its upload sent:
 - one match links the order, which becomes uploaded;
 - no match puts the order back to pending, to be uploaded again, as when a linked order's sales order is deleted in Shipmondo;
@@ -18,6 +20,6 @@ The run waits ten minutes because Shipmondo lists a new sales order only after a
 
 - An order whose create call failed temporarily is uploaded again at least ten minutes later, not in the next upload run, and a Sylius cancel of it waits for the lookup.
 - The lookup matches on the order id alone. Another shop on the same Shipmondo account that numbers its orders the same way can be matched; giving each shop its own order id prefix (the `order_id_prefix` option, #71) avoids that.
-- An order with several matches stays unlinked for good, and Shipmondo's webhooks don't reach it: an admin ships and cancels it by hand.
+- An order with several matches stays unlinked, and Shipmondo's webhooks don't reach it, until an admin links it to its own sales order, or deletes the duplicates in Shipmondo ([ADR 0004](0004-an-admin-links-an-order-whose-lookup-found-several-sales-orders.md)).
 - Every upload run looks up an order with several matches again. Shipmondo allows about 100 sales order searches a minute, so enough of them could rate limit the lookups. A rate limited lookup therefore stops only the lookups, not the uploads, and the lookups go newest first, so such orders can't keep the others from being uploaded or looked up.
 - Shipmondo's webhooks about a sales order that arrive while its order is unlinked are lost, until #76.

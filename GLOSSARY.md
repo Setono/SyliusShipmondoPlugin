@@ -38,11 +38,11 @@ Shipmondo has a sales order for the order, and the order is linked to it. Only a
 _Avoid_: Dispatched, synced
 
 **Unlinked**:
-Shipmondo may have a sales order for the order, but the order isn't linked to it. Either its upload was an unread success, so Shipmondo created a sales order but which is unknown, or the call that creates the sales order failed temporarily, so Shipmondo may have created one before the failure. It stays unlinked until a sales order lookup settles it.
+Shipmondo may have a sales order for the order, but the order isn't linked to it. Either its upload was an unread success, so Shipmondo created a sales order but which is unknown, or the call that creates the sales order failed temporarily, so Shipmondo may have created one before the failure. It stays unlinked until a sales order lookup settles it, or an admin links it to one of the sales orders a lookup found.
 _Avoid_: Unconfirmed, lost
 
 **Sales order lookup**:
-Finding the sales order Shipmondo may have created for an unlinked order, by the exact order id its upload sent. An upload run looks up each order that has been unlinked for at least ten minutes, since Shipmondo lists a new sales order only after a short delay. One sales order found: the order is linked to it and becomes uploaded. None: the call that failed temporarily didn't create one, or someone deleted it in Shipmondo, so the order goes back to pending and is uploaded again, as when a linked order's sales order is deleted. Several: the order stays unlinked, since some may be another shop's. A lookup that fails is tried again by the next upload run.
+Finding the sales order Shipmondo may have created for an unlinked order, by the exact order id its upload sent. An upload run looks up each order that has been unlinked for at least ten minutes, since Shipmondo lists a new sales order only after a short delay. One sales order found: the order is linked to it and becomes uploaded. None: the call that failed temporarily didn't create one, or someone deleted it in Shipmondo, so the order goes back to pending and is uploaded again, as when a linked order's sales order is deleted. Several: the order stays unlinked, since some may be duplicates, or another shop's, until an admin links it to the one that is its own, as a lookup that finds one does, or deletes the duplicates in Shipmondo so that a later lookup finds one. A lookup that fails is tried again by the next upload run.
 _Avoid_: Search, sync, reconcile
 
 **Failed**:
@@ -50,7 +50,7 @@ The order's upload can't succeed as it is: Shipmondo rejected it, or the order's
 _Avoid_: Error, broken
 
 **Cancelled**:
-The Sylius order was cancelled, and Shipmondo has no sales order for it: it was never uploaded, or its sales order was deleted. Nothing more happens to it. An order that is cancelled in Sylius becomes cancelled right away when it is pending or failed, once its sales order is deleted when it is uploaded, once a sales order lookup finds its sales order and it is deleted, or finds none, when it is unlinked, and once its upload is settled when it is uploading.
+The Sylius order was cancelled, and Shipmondo has no sales order for it: it was never uploaded, or its sales order was deleted. Nothing more happens to it. An order that is cancelled in Sylius becomes cancelled right away when it is pending or failed, once its sales order is deleted when it is uploaded, once the sales order a sales order lookup finds, or an admin links it to, is deleted, or a lookup finds none, when it is unlinked, and once its upload is settled when it is uploading.
 
 **Upload outcome**:
 How one upload went: uploaded, a Shipmondo failure, the order changed while it was uploading (back to pending), or skipped because the order wasn't uploading. It decides the order's Shipmondo state: an upload that is an unread success, or whose call that creates the sales order fails temporarily, makes the order unlinked; an upload that is rejected or not found, or fails unexpectedly in any other way, makes it failed; and any other Shipmondo failure puts it back to pending.
