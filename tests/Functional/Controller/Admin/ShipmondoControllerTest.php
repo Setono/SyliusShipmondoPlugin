@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Setono\SyliusShipmondoPlugin\Functional\Controller\Admin;
 
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\DomCrawler\Form;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\FunctionalTestCase;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShipmondoApiStub;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShopFixtures;
@@ -77,7 +78,7 @@ final class ShipmondoControllerTest extends FunctionalTestCase
         self::assertSelectorTextContains('body', 'The shipment templates could not be loaded from Shipmondo');
         self::assertSelectorTextNotContains('body', 'There are no');
         // the webhooks can still be registered
-        self::assertSelectorExists('a[href="/admin/shipmondo/register-webhooks"]');
+        self::assertSelectorExists('form[action="/admin/shipmondo/register-webhooks"] button');
         // without Shipmondo's payment gateways and shipment templates, no mapping is known to be stale
         self::assertSelectorNotExists('.message.warning');
         self::assertSelectorNotExists('form select');
@@ -233,6 +234,50 @@ final class ShipmondoControllerTest extends FunctionalTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSame([], $this->allowedShipmentTemplates());
+    }
+
+    /**
+     * @test
+     *
+     * @dataProvider invalidCsrfTokens
+     */
+    public function it_saves_no_payment_method_mapping_without_a_valid_csrf_token(?string $token): void
+    {
+        $this->logIn();
+        $this->respondWithGatewaysAndTemplates();
+
+        $crawler = $this->browser->request('GET', '/admin/shipmondo');
+        $form = $crawler->filter('select[name^="payment_methods"]')->closest('form')?->form();
+        self::assertNotNull($form);
+        self::choice($form, sprintf('payment_methods[%d]', self::id($this->fixtures->paymentMethod)))->setValue('4712');
+        self::replaceCsrfToken($form, $token);
+        $this->browser->submit($form);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(ShopFixtures::PAYMENT_METHOD_SHIPMONDO_ID, $this->paymentMethodShipmondoId());
+    }
+
+    /**
+     * @test
+     *
+     * @dataProvider invalidCsrfTokens
+     */
+    public function it_saves_no_shipping_method_mapping_without_a_valid_csrf_token(?string $token): void
+    {
+        $this->logIn();
+        $this->fixtures->shippingMethod->setAllowedShipmentTemplates([664116]);
+        $this->entityManager()->flush();
+        $this->respondWithGatewaysAndTemplates();
+
+        $crawler = $this->browser->request('GET', '/admin/shipmondo');
+        $form = $crawler->filter('select[name^="shipping_methods"]')->closest('form')?->form();
+        self::assertNotNull($form);
+        self::choice($form, sprintf('shipping_methods[%d]', self::id($this->fixtures->shippingMethod)))->setValue([]);
+        self::replaceCsrfToken($form, $token);
+        $this->browser->submit($form);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame([664116], $this->allowedShipmentTemplates());
     }
 
     /**
@@ -436,7 +481,7 @@ final class ShipmondoControllerTest extends FunctionalTestCase
         // the page then compares this shop's webhooks in Shipmondo, which are the ones registered
         $this->shipmondo->respond('GET', 'webhooks', 200, $this->wantedWebhooks('http://shop.example.com/webhook/shipmondo'), ['X-Total-Pages' => '1']);
 
-        $this->browser->request('GET', '/admin/shipmondo/register-webhooks');
+        $this->browser->submit($this->registerWebhooksForm());
 
         self::assertResponseRedirects('/admin/shipmondo');
         // one per action the plugin's webhook handlers handle
@@ -447,13 +492,49 @@ final class ShipmondoControllerTest extends FunctionalTestCase
         self::assertSame(array_fill(0, 5, 'http://shop.example.com/webhook/shipmondo'), $endpoints);
         self::assertSame(1, self::nullableInt($this->database()->fetchOne('SELECT COUNT(*) FROM setono_sylius_shipmondo__registered_webhooks')));
 
-        $this->respondWithGatewaysAndTemplates();
         $this->browser->followRedirect();
 
         self::assertSelectorTextContains('.message.positive', 'Webhooks registered successfully');
         self::assertSelectorTextContains('body', 'The webhooks were last registered at http://shop.example.com/webhook/shipmondo on');
         self::assertSelectorTextContains('body', 'This shop\'s webhooks in Shipmondo match the ones the plugin handles.');
         self::assertSelectorTextNotContains('body', self::WEBHOOKS_NOT_REGISTERED);
+    }
+
+    /**
+     * @test
+     *
+     * @dataProvider invalidCsrfTokens
+     */
+    public function it_registers_no_webhooks_without_a_valid_csrf_token(?string $token): void
+    {
+        $this->logIn();
+        $this->openTheAdminAt('shop.example.com');
+        $form = $this->registerWebhooksForm();
+        self::replaceCsrfToken($form, $token);
+        $requestsToShipmondo = $this->shipmondo->requestLines();
+
+        $this->browser->submit($form);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame($requestsToShipmondo, $this->shipmondo->requestLines());
+        self::assertSame([], $this->webhookRegistrations());
+    }
+
+    /**
+     * @test
+     */
+    public function it_registers_no_webhooks_on_a_get(): void
+    {
+        $this->logIn();
+        $this->openTheAdminAt('shop.example.com');
+        $token = self::fieldValue($this->registerWebhooksForm(), '_csrf_token');
+        $requestsToShipmondo = $this->shipmondo->requestLines();
+
+        $this->browser->request('GET', '/admin/shipmondo/register-webhooks', ['_csrf_token' => $token]);
+
+        self::assertResponseStatusCodeSame(405);
+        self::assertSame($requestsToShipmondo, $this->shipmondo->requestLines());
+        self::assertSame([], $this->webhookRegistrations());
     }
 
     /**
@@ -554,12 +635,11 @@ final class ShipmondoControllerTest extends FunctionalTestCase
         $this->openTheAdminAt('shop.example.com');
         $this->shipmondo->respond('GET', 'webhooks', 401, ['error' => 'Invalid credentials']);
 
-        $this->browser->request('GET', '/admin/shipmondo/register-webhooks');
+        $this->browser->submit($this->registerWebhooksForm());
 
         self::assertResponseRedirects('/admin/shipmondo');
         self::assertSame(0, self::nullableInt($this->database()->fetchOne('SELECT COUNT(*) FROM setono_sylius_shipmondo__registered_webhooks')));
 
-        $this->respondWithGatewaysAndTemplates();
         $this->browser->followRedirect();
 
         self::assertSelectorTextContains('.message.negative', 'The webhooks could not be registered, so this shop\'s webhooks in Shipmondo may still differ from the ones the plugin handles. Register them again once the problem is solved. Shipmondo did not accept the API credentials.');
@@ -579,14 +659,15 @@ final class ShipmondoControllerTest extends FunctionalTestCase
     {
         $this->logIn();
         $this->openTheAdminAt($host);
+        $form = $this->registerWebhooksForm();
+        $requestsToShipmondo = $this->shipmondo->requestLines();
 
-        $this->browser->request('GET', '/admin/shipmondo/register-webhooks');
+        $this->browser->submit($form);
 
         self::assertResponseRedirects('/admin/shipmondo');
-        self::assertSame([], $this->shipmondo->requests());
+        self::assertSame($requestsToShipmondo, $this->shipmondo->requestLines());
         self::assertSame(0, self::nullableInt($this->database()->fetchOne('SELECT COUNT(*) FROM setono_sylius_shipmondo__registered_webhooks')));
 
-        $this->respondWithGatewaysAndTemplates();
         $this->browser->followRedirect();
 
         self::assertSelectorTextContains('.message.negative', sprintf('The webhooks were not registered, because Shipmondo can\'t reach their endpoint, %s. Open the admin at the shop\'s hostname and register them there. The webhooks registered before are kept.', $endpoint));
@@ -602,6 +683,15 @@ final class ShipmondoControllerTest extends FunctionalTestCase
         yield 'localhost' => ['localhost', 'http://localhost/webhook/shipmondo'];
         // e.g. the address `symfony serve` serves a local app at
         yield 'a loopback address' => ['127.0.0.1:8000', 'http://127.0.0.1:8000/webhook/shipmondo'];
+    }
+
+    /**
+     * @return iterable<string, array{string|null}>
+     */
+    public static function invalidCsrfTokens(): iterable
+    {
+        yield 'no token' => [null];
+        yield 'a forged token' => ['forged'];
     }
 
     /**
@@ -628,6 +718,35 @@ final class ShipmondoControllerTest extends FunctionalTestCase
     private function openTheAdminAt(string $host): void
     {
         $this->browser->setServerParameter('HTTP_HOST', $host);
+    }
+
+    /**
+     * The page's Register webhooks form, with the token the page gave it
+     */
+    private function registerWebhooksForm(): Form
+    {
+        $this->respondWithGatewaysAndTemplates();
+        $crawler = $this->browser->request('GET', '/admin/shipmondo');
+        self::assertResponseIsSuccessful();
+
+        $button = $crawler->selectButton('Register webhooks');
+        self::assertCount(1, $button);
+
+        return $button->form();
+    }
+
+    /**
+     * Replaces the form's CSRF token, or removes it for null
+     */
+    private static function replaceCsrfToken(Form $form, ?string $token): void
+    {
+        if (null === $token) {
+            $form->remove('_csrf_token');
+
+            return;
+        }
+
+        $form['_csrf_token'] = $token;
     }
 
     private function respondWithGatewaysAndTemplates(): void

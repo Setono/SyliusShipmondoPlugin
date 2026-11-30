@@ -74,6 +74,9 @@ For most installations the required changes are:
 - schedule `setono:sylius-shipmondo:register-webhooks` daily and run it on deploy: registering now fixes only what
   differs in Shipmondo, so that keeps the webhooks matching after an upgrade; and give an install that shares another's
   webhooks key, e.g. a staging copy of production, a key of its own (section 30)
+- note that registering the webhooks in the admin now takes a POST with a CSRF token, and if you override the admin
+  Shipmondo page's template, post the tokens in its register form and both mapping forms, or registering and saving
+  answer 403 (section 31)
 
 The renamed SDK classes and the other class changes only matter if you extend the plugin.
 
@@ -1441,6 +1444,48 @@ endpoint and time in `register()`, or the admin's Shipmondo page says the webhoo
 
 New: the `Registrar\WebhookComparison` class.
 
+### 31. Registering the webhooks and saving the mappings in the admin take a CSRF token
+
+The admin Shipmondo page's Register webhooks button was a link, so a GET registered the webhooks, and the page saved
+the posted mappings without a token. A page on another site could make a logged-in admin's browser register the
+webhooks, or save a mapping, unless the browser's SameSite cookie rules stopped it
+([#89](https://github.com/Setono/SyliusShipmondoPlugin/issues/89)).
+
+- **The register route takes only a POST**, with a CSRF token: `POST /admin/shipmondo/register-webhooks` (route
+  `setono_sylius_shipmondo_admin_shipmondo_register_webhooks`), the token posted as `_csrf_token`, for the token id
+  `ShipmondoController::REGISTER_WEBHOOKS_CSRF_TOKEN_ID`. A GET answers 405. The page's Register webhooks button is now
+  a form that posts it.
+- **A POST to the Shipmondo page that saves a mapping**, one with `payment_methods`, `shipping_methods` or
+  `listed_shipping_methods`, takes a CSRF token too, posted as `_csrf_token`, for the token id
+  `ShipmondoController::SAVE_MAPPINGS_CSRF_TOKEN_ID`. Both mapping forms post it. A GET of the page needs none.
+- **Without a valid token, either answers 403** and changes nothing: no webhook is registered, no registration is
+  recorded, no mapping is saved, and Shipmondo is asked nothing.
+- **If you override the page's template** (`admin/shipmondo/index.html.twig`), post the tokens, or registering and
+  saving answer 403. The register form:
+
+  ```twig
+  <form action="{{ path('setono_sylius_shipmondo_admin_shipmondo_register_webhooks') }}" method="post">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token(constant('Setono\\SyliusShipmondoPlugin\\Controller\\Admin\\ShipmondoController::REGISTER_WEBHOOKS_CSRF_TOKEN_ID')) }}">
+      <button type="submit" class="ui primary button">{{ 'setono_sylius_shipmondo.ui.register_webhooks'|trans }}</button>
+  </form>
+  ```
+
+  and in each mapping form:
+
+  ```twig
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token(constant('Setono\\SyliusShipmondoPlugin\\Controller\\Admin\\ShipmondoController::SAVE_MAPPINGS_CSRF_TOKEN_ID')) }}">
+  ```
+
+- If you link to the register route from a template of your own, make it a form like the one above.
+
+Only if you extend or call the code involved:
+
+| Before | Now |
+|---|---|
+| `Controller\Admin\ShipmondoController::registerWebhooks(): RedirectResponse` | `registerWebhooks(Request $request): RedirectResponse`, which checks the request's CSRF token |
+
+New: the constants `ShipmondoController::REGISTER_WEBHOOKS_CSRF_TOKEN_ID` and `ShipmondoController::SAVE_MAPPINGS_CSRF_TOKEN_ID`.
+
 ### Unchanged
 
 Shipping-method / payment-method mapping otherwise behaves as in 1.x. Everything else that changed is described
@@ -1455,4 +1500,5 @@ can't reach, registering them right away instead of through the command bus, tak
 payment method and the payment gateway from the payments that paid the order, the time limits on the requests to
 Shipmondo, the `unlinked` Shipmondo state, retrying the upload of a failed order, the sales order lookup, recording
 and showing why an order's upload didn't go through, the order id prefix, the upload run's stop rules, the PHP 8.2
-requirement with the Shipmondo SDK's 2.0.0-rc.3, and registering the webhooks by their difference.
+requirement with the Shipmondo SDK's 2.0.0-rc.3, registering the webhooks by their difference, and the CSRF tokens
+that registering the webhooks and saving the mappings in the admin take.

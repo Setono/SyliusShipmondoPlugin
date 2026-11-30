@@ -6,7 +6,7 @@ setono_sylius_shipmondo_admin_shipmondo_index:
         
 setono_sylius_shipmondo_admin_shipmondo_register_webhooks:
     path: /shipmondo/register-webhooks
-    methods: [GET]
+    methods: [POST]
     defaults:
         _controller: Setono\SyliusShipmondoPlugin\Controller\Admin\ShipmondoController::registerWebhooks
 

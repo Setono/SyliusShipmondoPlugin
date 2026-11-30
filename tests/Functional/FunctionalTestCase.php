@@ -18,6 +18,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DomCrawler\Field\ChoiceFormField;
+use Symfony\Component\DomCrawler\Field\FormField;
 use Symfony\Component\DomCrawler\Form;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
@@ -358,6 +359,17 @@ abstract class FunctionalTestCase extends WebTestCase
         Assert::isInstanceOf($field, ChoiceFormField::class);
 
         return $field;
+    }
+
+    protected static function fieldValue(Form $form, string $name): string
+    {
+        $field = $form->get($name);
+        self::assertInstanceOf(FormField::class, $field);
+
+        $value = $field->getValue();
+        self::assertIsString($value);
+
+        return $value;
     }
 
     /**
