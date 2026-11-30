@@ -1503,10 +1503,10 @@ someone remembered, and its orders were uploaded without a payment gateway or a 
   `sylius.shipping_method.post_create` resource events, which only the admin's create action dispatches. Updating a
   method, or creating one with fixtures, the API or the CLI, shows nothing.
 
-New: `EventSubscriber\RemindToMapNewMethodSubscriber`.
-
 New translation keys: `setono_sylius_shipmondo.payment_method_not_mapped` and
 `setono_sylius_shipmondo.shipping_method_not_mapped` in the `flashes` domain.
+
+New: `EventSubscriber\RemindToMapNewMethodSubscriber`.
 
 ### Unchanged
 

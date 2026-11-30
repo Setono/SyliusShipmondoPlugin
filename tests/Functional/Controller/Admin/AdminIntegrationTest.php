@@ -15,9 +15,9 @@ use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShopFixtures;
  */
 final class AdminIntegrationTest extends FunctionalTestCase
 {
-    private const PAYMENT_METHOD_REMINDER = 'The payment method is not mapped to a payment gateway in Shipmondo, so Shipmondo can\'t capture its payments. If it should, map it under Configuration → Shipmondo.';
+    private const PAYMENT_METHOD_REMINDER = 'The payment method is not mapped to a payment gateway in Shipmondo, so Shipmondo can\'t capture its payments. For Shipmondo to capture them, map it under Configuration → Shipmondo.';
 
-    private const SHIPPING_METHOD_REMINDER = 'The shipping method allows no shipment templates in Shipmondo, so its orders are uploaded without one. If they should get one, allow its shipment templates under Configuration → Shipmondo.';
+    private const SHIPPING_METHOD_REMINDER = 'The shipping method allows no shipment templates in Shipmondo, so its orders are uploaded without one. For its orders to get one, allow shipment templates for it under Configuration → Shipmondo.';
 
     /**
      * @test
