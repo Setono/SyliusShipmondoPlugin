@@ -268,7 +268,7 @@ final class ShipmentTemplateSalesOrderDataMapperTest extends TestCase
     /**
      * @test
      */
-    public function it_does_nothing_when_the_shipping_method_is_not_a_shipmondo_shipping_method(): void
+    public function it_does_nothing_when_the_shipping_method_is_not_the_plugins_shipping_method(): void
     {
         $this->httpClient->sendRequest(Argument::any())->shouldNotBeCalled();
 

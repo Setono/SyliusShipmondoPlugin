@@ -118,7 +118,7 @@ final class ShipmondoControllerTest extends TestCase
     /**
      * @test
      */
-    public function it_renders_the_sylius_and_shipmondo_payment_and_shipping_methods(): void
+    public function it_renders_the_payment_and_shipping_methods_with_the_payment_gateways_and_shipment_templates(): void
     {
         $this->givenShipmondoApi();
 
@@ -521,7 +521,7 @@ final class ShipmondoControllerTest extends TestCase
     /**
      * @test
      */
-    public function it_rejects_a_posted_payment_method_that_is_not_a_shipmondo_payment_method(): void
+    public function it_rejects_a_posted_payment_method_that_is_not_the_plugins_payment_method(): void
     {
         $this->givenShipmondoApi();
         $this->paymentMethodRepository->find(1)->willReturn(new BasePaymentMethod());
@@ -620,7 +620,7 @@ final class ShipmondoControllerTest extends TestCase
     /**
      * @test
      */
-    public function it_rejects_a_posted_shipping_method_that_is_not_a_shipmondo_shipping_method(): void
+    public function it_rejects_a_posted_shipping_method_that_is_not_the_plugins_shipping_method(): void
     {
         $this->givenShipmondoApi();
         $this->shippingMethodRepository->find(1)->willReturn(new BaseShippingMethod());

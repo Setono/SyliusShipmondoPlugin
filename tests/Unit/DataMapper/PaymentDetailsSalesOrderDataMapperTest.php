@@ -120,7 +120,7 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
     /**
      * @test
      */
-    public function it_rejects_a_payment_method_that_is_not_a_shipmondo_payment_method(): void
+    public function it_rejects_a_payment_method_that_is_not_the_plugins_payment_method(): void
     {
         $payment = new Payment();
         $payment->setMethod(new BasePaymentMethod());

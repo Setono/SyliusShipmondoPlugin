@@ -1512,9 +1512,9 @@ New: `EventSubscriber\RemindToMapNewMethodSubscriber`.
 
 ### 33. The admin Shipmondo page's template gets the payment gateways and the shipment templates under their own names
 
-1.x passed the payment gateways, which a Sylius payment method is mapped to, to the admin Shipmondo page's template as
-`shipmondoPaymentMethods`, though they aren't payment methods
-([#91](https://github.com/Setono/SyliusShipmondoPlugin/issues/91)). 2.x passes them as `paymentGateways`, and the
+A Sylius payment method is mapped to a payment gateway in Shipmondo. In 1.x the admin Shipmondo page's template got the
+payment gateways as `shipmondoPaymentMethods`, though they aren't payment methods
+([#91](https://github.com/Setono/SyliusShipmondoPlugin/issues/91)). In 2.x it gets them as `paymentGateways`, and the
 shipment templates as `shipmentTemplates`, like the other variables about them (`paymentGatewaysFetched`,
 `stalePaymentGateways`, …). The page is unchanged: the same markup, form fields and translation keys.
 
@@ -1543,5 +1543,5 @@ Shipmondo, the `unlinked` Shipmondo state, retrying the upload of a failed order
 and showing why an order's upload didn't go through, the order id prefix, the upload run's stop rules, the PHP 8.2
 requirement with the Shipmondo SDK's 2.0.0-rc.3, registering the webhooks by their difference, the CSRF tokens
 that registering the webhooks and saving the mappings in the admin take, the reminder to map a new payment or
-shipping method, and the names the admin Shipmondo page's template gets the payment gateways and the shipment
-templates under.
+shipping method, and the names of the admin Shipmondo page's template variables for the payment gateways and the
+shipment templates.
