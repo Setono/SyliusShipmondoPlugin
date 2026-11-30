@@ -256,7 +256,7 @@ The plugin extends these Sylius entities via traits:
 
 ### Frontend Integration
 
-- Admin UI: JavaScript enhancements for shipping method forms; the order page's Shipmondo section and the order grid's Shipmondo state column, filter and retry bulk action (see Retrying a failed upload)
+- Admin UI: JavaScript enhancements for shipping method forms; the order page's Shipmondo section and the order grid's Shipmondo state column, filter and retry bulk action (see Retrying a failed upload); an info flash after an admin creates a payment method that isn't mapped to a payment gateway, or a shipping method that allows no shipment template, saying to map it under Configuration → Shipmondo (`EventSubscriber\RemindToMapNewMethodSubscriber`, on Sylius's `sylius.payment_method.post_create` and `sylius.shipping_method.post_create` resource events, which only the admin's create action dispatches)
 - Shop UI: JavaScript for pickup point selection
 - Twig templates: `src/Resources/views/`
 - Event hooks: Injects JavaScript via Sylius UI events
