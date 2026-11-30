@@ -15,6 +15,10 @@ use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShopFixtures;
  */
 final class AdminIntegrationTest extends FunctionalTestCase
 {
+    private const PAYMENT_METHOD_REMINDER = 'The payment method is not mapped to a payment gateway in Shipmondo, so Shipmondo can\'t capture its payments. If it should, map it under Configuration → Shipmondo.';
+
+    private const SHIPPING_METHOD_REMINDER = 'The shipping method allows no shipment templates in Shipmondo, so its orders are uploaded without one. If they should get one, allow its shipment templates under Configuration → Shipmondo.';
+
     /**
      * @test
      */
@@ -109,6 +113,81 @@ final class AdminIntegrationTest extends FunctionalTestCase
 
         self::assertResponseRedirects();
         self::assertSame([false, null], $this->pickupPointColumns());
+    }
+
+    /**
+     * @test
+     */
+    public function it_reminds_the_admin_to_map_a_new_payment_method_on_the_shipmondo_page(): void
+    {
+        $this->logIn();
+
+        $crawler = $this->browser->request('GET', '/admin/payment-methods/new/offline');
+        self::assertResponseIsSuccessful();
+        $form = $crawler->filter('form[name="sylius_payment_method"]')->form([
+            'sylius_payment_method[code]' => 'cash_on_delivery',
+            'sylius_payment_method[translations][en_US][name]' => 'Cash on delivery',
+        ]);
+        $this->browser->submit($form);
+
+        self::assertResponseRedirects();
+        $this->browser->followRedirect();
+        self::assertSelectorTextContains('.sylius-flash-message.positive', 'Payment method has been successfully created.');
+        self::assertSelectorTextSame('.sylius-flash-message.info p', self::PAYMENT_METHOD_REMINDER);
+    }
+
+    /**
+     * @test
+     */
+    public function it_reminds_the_admin_to_allow_shipment_templates_for_a_new_shipping_method_on_the_shipmondo_page(): void
+    {
+        $this->logIn();
+
+        $crawler = $this->browser->request('GET', '/admin/shipping-methods/new');
+        self::assertResponseIsSuccessful();
+        $form = $crawler->filter('form[name="sylius_shipping_method"]')->form([
+            'sylius_shipping_method[code]' => 'dhl',
+            'sylius_shipping_method[zone]' => ShopFixtures::COUNTRY_CODE,
+            'sylius_shipping_method[translations][en_US][name]' => 'DHL',
+            'sylius_shipping_method[calculator]' => 'flat_rate',
+        ]);
+        $shippingMethod = $form->getPhpValues()['sylius_shipping_method'];
+        self::assertIsArray($shippingMethod);
+        // Sylius's admin script adds the calculator's configuration fields from a prototype
+        $shippingMethod['configuration'] = [ShopFixtures::CHANNEL_CODE => ['amount' => '9']];
+        $this->browser->request($form->getMethod(), $form->getUri(), ['sylius_shipping_method' => $shippingMethod]);
+
+        self::assertResponseRedirects();
+        $this->browser->followRedirect();
+        self::assertSelectorTextContains('.sylius-flash-message.positive', 'Shipping method has been successfully created.');
+        self::assertSelectorTextSame('.sylius-flash-message.info p', self::SHIPPING_METHOD_REMINDER);
+    }
+
+    /**
+     * @test
+     */
+    public function it_does_not_remind_the_admin_to_map_a_method_they_update(): void
+    {
+        $this->logIn();
+        // neither method is mapped
+        $this->fixtures->paymentMethod->setShipmondoId(null);
+        $this->entityManager()->flush();
+
+        $crawler = $this->browser->request('GET', sprintf('/admin/payment-methods/%d/edit', self::id($this->fixtures->paymentMethod)));
+        self::assertResponseIsSuccessful();
+        $this->browser->submit($crawler->filter('form[name="sylius_payment_method"]')->form());
+
+        self::assertResponseRedirects();
+        $this->browser->followRedirect();
+        self::assertSelectorTextContains('.sylius-flash-message.positive', 'Payment method has been successfully updated.');
+        self::assertSelectorNotExists('.sylius-flash-message.info');
+
+        $this->browser->submit($this->shippingMethodForm());
+
+        self::assertResponseRedirects();
+        $this->browser->followRedirect();
+        self::assertSelectorTextContains('.sylius-flash-message.positive', 'Shipping method has been successfully updated.');
+        self::assertSelectorNotExists('.sylius-flash-message.info');
     }
 
     private function logIn(): void

@@ -77,6 +77,8 @@ For most installations the required changes are:
 - note that registering the webhooks in the admin now takes a POST with a CSRF token, and if you override the admin
   Shipmondo page's template, post the tokens in its register form and both mapping forms, or registering and saving
   answer 403 (section 31)
+- note that creating a payment method or a shipping method in the admin now reminds the admin to map it on the admin
+  Shipmondo page (section 32)
 
 The renamed SDK classes and the other class changes only matter if you extend the plugin.
 
@@ -1486,6 +1488,26 @@ Only if you extend or call the code involved:
 
 New: the constants `ShipmondoController::REGISTER_WEBHOOKS_CSRF_TOKEN_ID` and `ShipmondoController::SAVE_MAPPINGS_CSRF_TOKEN_ID`.
 
+### 32. Creating a payment method or a shipping method in the admin reminds the admin to map it
+
+Payment methods are mapped to payment gateways, and shipping methods allow shipment templates, only on the admin
+Shipmondo page, and nothing pointed an admin there when they created a method. A new method stayed unmapped until
+someone remembered, and its orders were uploaded without a payment gateway or a shipment template
+([#7](https://github.com/Setono/SyliusShipmondoPlugin/issues/7)).
+
+- **When an admin creates a payment method that isn't mapped to a payment gateway**, or a shipping method that allows
+  no shipment template, the page they land on shows an info flash next to Sylius's success message. It says what an
+  unmapped method means for its orders, and where to map it: Configuration → Shipmondo. Leaving a method unmapped is
+  fine when it is deliberate, and the upload is unchanged.
+- **Only a create in the admin reminds**: the plugin listens to Sylius's `sylius.payment_method.post_create` and
+  `sylius.shipping_method.post_create` resource events, which only the admin's create action dispatches. Updating a
+  method, or creating one with fixtures, the API or the CLI, shows nothing.
+
+New: `EventSubscriber\RemindToMapNewMethodSubscriber`.
+
+New translation keys: `setono_sylius_shipmondo.payment_method_not_mapped` and
+`setono_sylius_shipmondo.shipping_method_not_mapped` in the `flashes` domain.
+
 ### Unchanged
 
 Shipping-method / payment-method mapping otherwise behaves as in 1.x. Everything else that changed is described
@@ -1500,5 +1522,6 @@ can't reach, registering them right away instead of through the command bus, tak
 payment method and the payment gateway from the payments that paid the order, the time limits on the requests to
 Shipmondo, the `unlinked` Shipmondo state, retrying the upload of a failed order, the sales order lookup, recording
 and showing why an order's upload didn't go through, the order id prefix, the upload run's stop rules, the PHP 8.2
-requirement with the Shipmondo SDK's 2.0.0-rc.3, registering the webhooks by their difference, and the CSRF tokens
-that registering the webhooks and saving the mappings in the admin take.
+requirement with the Shipmondo SDK's 2.0.0-rc.3, registering the webhooks by their difference, the CSRF tokens
+that registering the webhooks and saving the mappings in the admin take, and the reminder to map a new payment or
+shipping method.
