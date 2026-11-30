@@ -123,11 +123,11 @@ final class ShipmondoControllerTest extends TestCase
         $this->givenShipmondoApi();
 
         $this->twig->render(self::TEMPLATE, Argument::that(function (array $context): bool {
-            self::assertSame(['paymentMethods', 'shippingMethods', 'shipmondoPaymentMethods', 'shipmondoShipmentTemplates', 'paymentGatewaysFetched', 'shipmentTemplatesFetched', 'stalePaymentGateways', 'staleShipmentTemplates', 'registeredWebhooks', 'webhookComparison'], array_keys($context));
+            self::assertSame(['paymentMethods', 'shippingMethods', 'paymentGateways', 'shipmentTemplates', 'paymentGatewaysFetched', 'shipmentTemplatesFetched', 'stalePaymentGateways', 'staleShipmentTemplates', 'registeredWebhooks', 'webhookComparison'], array_keys($context));
             self::assertSame($this->paymentMethods, $context['paymentMethods']);
             self::assertSame($this->shippingMethods, $context['shippingMethods']);
-            self::assertSame([11, 12], self::ids($context['shipmondoPaymentMethods']));
-            self::assertSame([21], self::ids($context['shipmondoShipmentTemplates']));
+            self::assertSame([11, 12], self::ids($context['paymentGateways']));
+            self::assertSame([21], self::ids($context['shipmentTemplates']));
             self::assertTrue($context['paymentGatewaysFetched']);
             self::assertTrue($context['shipmentTemplatesFetched']);
             self::assertSame([], self::staleMappings($context['stalePaymentGateways']));
@@ -204,8 +204,8 @@ final class ShipmondoControllerTest extends TestCase
         $this->twig->render(self::TEMPLATE, Argument::that(static function (array $context): bool {
             self::assertNull($context['webhookComparison']);
             // the other lists are still shown
-            self::assertSame([11, 12], self::ids($context['shipmondoPaymentMethods']));
-            self::assertSame([21], self::ids($context['shipmondoShipmentTemplates']));
+            self::assertSame([11, 12], self::ids($context['paymentGateways']));
+            self::assertSame([21], self::ids($context['shipmentTemplates']));
 
             return true;
         }))->willReturn('<h1>Shipmondo</h1>')->shouldBeCalledOnce();
@@ -336,10 +336,10 @@ final class ShipmondoControllerTest extends TestCase
 
         $this->twig->render(self::TEMPLATE, Argument::that(static function (array $context) use ($stalePaymentMethod): bool {
             self::assertTrue($context['paymentGatewaysFetched']);
-            self::assertSame([11], self::ids($context['shipmondoPaymentMethods']));
+            self::assertSame([11], self::ids($context['paymentGateways']));
             self::assertSame([[$stalePaymentMethod, 99]], self::staleMappings($context['stalePaymentGateways']));
             self::assertFalse($context['shipmentTemplatesFetched']);
-            self::assertSame([], $context['shipmondoShipmentTemplates']);
+            self::assertSame([], $context['shipmentTemplates']);
             self::assertSame([], self::staleMappings($context['staleShipmentTemplates']));
 
             return true;
@@ -392,8 +392,8 @@ final class ShipmondoControllerTest extends TestCase
         $this->shippingMethodRepository->findAll()->willReturn([self::shippingMethod([98])]);
 
         $this->twig->render(self::TEMPLATE, Argument::that(static function (array $context): bool {
-            self::assertSame([], $context['shipmondoPaymentMethods']);
-            self::assertSame([], $context['shipmondoShipmentTemplates']);
+            self::assertSame([], $context['paymentGateways']);
+            self::assertSame([], $context['shipmentTemplates']);
             self::assertFalse($context['paymentGatewaysFetched']);
             self::assertFalse($context['shipmentTemplatesFetched']);
             self::assertSame([], self::staleMappings($context['stalePaymentGateways']));
@@ -433,12 +433,12 @@ final class ShipmondoControllerTest extends TestCase
 
         $this->twig->render(self::TEMPLATE, Argument::that(static function (array $context) use ($staleShippingMethod): bool {
             self::assertFalse($context['paymentGatewaysFetched']);
-            self::assertSame([], $context['shipmondoPaymentMethods']);
+            self::assertSame([], $context['paymentGateways']);
             // without Shipmondo's payment gateways, no payment gateway mapping is known to be stale
             self::assertSame([], self::staleMappings($context['stalePaymentGateways']));
 
             self::assertTrue($context['shipmentTemplatesFetched']);
-            self::assertSame([21], self::ids($context['shipmondoShipmentTemplates']));
+            self::assertSame([21], self::ids($context['shipmentTemplates']));
             self::assertSame([[$staleShippingMethod, [98]]], self::staleMappings($context['staleShipmentTemplates']));
 
             return true;
