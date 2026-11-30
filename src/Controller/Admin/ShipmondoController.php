@@ -21,11 +21,21 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Webmozart\Assert\Assert;
 
+/**
+ * Registering the webhooks and saving the mappings change things, so they take a POST with a CSRF token, posted as
+ * _csrf_token: the page's register form posts the one for REGISTER_WEBHOOKS_CSRF_TOKEN_ID, and both mapping forms the
+ * one for SAVE_MAPPINGS_CSRF_TOKEN_ID. Without a valid one the request answers 403
+ */
 final class ShipmondoController extends AbstractController
 {
+    final public const REGISTER_WEBHOOKS_CSRF_TOKEN_ID = 'setono_sylius_shipmondo_register_webhooks';
+
+    final public const SAVE_MAPPINGS_CSRF_TOKEN_ID = 'setono_sylius_shipmondo_save_mappings';
+
     public function __construct(
         private readonly RegisteredWebhooksRepositoryInterface $registeredWebhooksRepository,
         private readonly WebhookRegistrarInterface $webhookRegistrar,
@@ -39,6 +49,14 @@ final class ShipmondoController extends AbstractController
 
     public function index(Request $request): Response
     {
+        $savesPaymentMethods = $request->isMethod('POST') && $request->request->has('payment_methods');
+        $savesShippingMethods = $request->isMethod('POST') && ($request->request->has('listed_shipping_methods') || $request->request->has('shipping_methods'));
+
+        // first, so a request without a valid token asks Shipmondo nothing either
+        if ($savesPaymentMethods || $savesShippingMethods) {
+            $this->assertCsrfTokenValid(self::SAVE_MAPPINGS_CSRF_TOKEN_ID, $request);
+        }
+
         /** @var list<PaymentMethodInterface> $paymentMethods */
         $paymentMethods = $this->paymentMethodRepository->findAll();
 
@@ -112,7 +130,7 @@ final class ShipmondoController extends AbstractController
         $shipmentTemplatesFetched = null === $shipmentTemplatesFailure;
 
         // todo this should be made using Symfony forms
-        if ($request->isMethod('POST') && $request->request->has('payment_methods')) {
+        if ($savesPaymentMethods) {
             /**
              * Example of posted array (the key is a Sylius payment method id, the value is a Shipmondo payment method id,
              * or empty for none):
@@ -139,7 +157,7 @@ final class ShipmondoController extends AbstractController
         }
 
         // todo this should be made using Symfony forms
-        if ($request->isMethod('POST') && ($request->request->has('listed_shipping_methods') || $request->request->has('shipping_methods'))) {
+        if ($savesShippingMethods) {
             /**
              * Example of posted array (the key is a Sylius shipping method id, the value is an array of Shipmondo shipment template ids):
              *
@@ -231,8 +249,10 @@ final class ShipmondoController extends AbstractController
      * webhooks' endpoint is at the host the admin is opened at, so the registrar refuses it when Shipmondo can't reach
      * that host, e.g. localhost on a developer's machine
      */
-    public function registerWebhooks(): RedirectResponse
+    public function registerWebhooks(Request $request): RedirectResponse
     {
+        $this->assertCsrfTokenValid(self::REGISTER_WEBHOOKS_CSRF_TOKEN_ID, $request);
+
         try {
             $this->webhookRegistrar->register();
 
@@ -250,6 +270,13 @@ final class ShipmondoController extends AbstractController
         }
 
         return $this->redirectToRoute('setono_sylius_shipmondo_admin_shipmondo_index');
+    }
+
+    private function assertCsrfTokenValid(string $id, Request $request): void
+    {
+        if (!$this->isCsrfTokenValid($id, $request->request->getString('_csrf_token'))) {
+            throw new HttpException(Response::HTTP_FORBIDDEN, 'Invalid CSRF token.');
+        }
     }
 
     /**

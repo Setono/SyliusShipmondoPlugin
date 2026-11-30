@@ -129,7 +129,7 @@ final class ShipmondoPageTest extends BrowserTestCase
         $page = $this->visitAt(self::SHOP_HOST, '/admin/shipmondo');
         expect($page->getByText(self::WEBHOOKS_NOT_REGISTERED))->toBeVisible();
 
-        $this->clickAndFollowRedirects($page->getByRole('link', ['name' => 'Register webhooks']));
+        $this->clickAndFollowRedirects($page->getByRole('button', ['name' => 'Register webhooks']));
 
         expect($page)->toHaveURL('http://shop.example.com/admin/shipmondo');
         expect($this->flash('success'))->toContainText('Webhooks registered successfully');
@@ -159,7 +159,7 @@ final class ShipmondoPageTest extends BrowserTestCase
         $this->respondWithGatewaysAndTemplates();
         $page = $this->visit('/admin/shipmondo');
 
-        $this->clickAndFollowRedirects($page->getByRole('link', ['name' => 'Register webhooks']));
+        $this->clickAndFollowRedirects($page->getByRole('button', ['name' => 'Register webhooks']));
 
         expect($page)->toHaveURL('http://localhost/admin/shipmondo');
         expect($this->flash('error'))->toHaveCount(1);
@@ -190,7 +190,7 @@ final class ShipmondoPageTest extends BrowserTestCase
         expect($page->locator('select[name^="payment_methods"]'))->toHaveCount(0);
         expect($page->locator('select[name^="shipping_methods"]'))->toHaveCount(0);
         // the webhooks can still be registered once the credentials are fixed
-        expect($page->getByRole('link', ['name' => 'Register webhooks']))->toBeVisible();
+        expect($page->getByRole('button', ['name' => 'Register webhooks']))->toBeVisible();
     }
 
     /**
@@ -278,7 +278,7 @@ final class ShipmondoPageTest extends BrowserTestCase
         $this->shipmondo->respond('GET', 'webhooks', 401, ['error' => 'Invalid API credentials']);
         $page = $this->visitAt(self::SHOP_HOST, '/admin/shipmondo');
 
-        $this->clickAndFollowRedirects($page->getByRole('link', ['name' => 'Register webhooks']));
+        $this->clickAndFollowRedirects($page->getByRole('button', ['name' => 'Register webhooks']));
 
         self::assertLessThan(500, $this->getLastResponse()?->getStatusCode() ?? 500);
         expect($page)->toHaveURL('http://shop.example.com/admin/shipmondo');

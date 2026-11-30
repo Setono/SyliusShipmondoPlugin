@@ -7,7 +7,6 @@ namespace Tests\Setono\SyliusShipmondoPlugin\Functional\Controller\Admin;
 use Setono\SyliusShipmondoPlugin\Model\OrderInterface;
 use Setono\SyliusShipmondoPlugin\Workflow\OrderWorkflow;
 use Symfony\Component\DomCrawler\Crawler;
-use Symfony\Component\DomCrawler\Field\FormField;
 use Symfony\Component\DomCrawler\Form;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\FunctionalTestCase;
 
@@ -372,17 +371,6 @@ final class RetryUploadTest extends FunctionalTestCase
         sort($values);
 
         return $values;
-    }
-
-    private static function fieldValue(Form $form, string $name): string
-    {
-        $field = $form->get($name);
-        self::assertInstanceOf(FormField::class, $field);
-
-        $value = $field->getValue();
-        self::assertIsString($value);
-
-        return $value;
     }
 
     private static function classes(Crawler $element): string

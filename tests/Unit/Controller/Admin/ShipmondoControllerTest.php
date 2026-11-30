@@ -31,8 +31,11 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
+use Symfony\Component\Security\Csrf\CsrfTokenManager;
+use Symfony\Component\Security\Csrf\TokenStorage\SessionTokenStorage;
 use Tests\Setono\SyliusShipmondoPlugin\Application\Model\PaymentMethod;
 use Tests\Setono\SyliusShipmondoPlugin\Application\Model\ShippingMethod;
 use Tests\Setono\SyliusShipmondoPlugin\Unit\RecordingLogger;
@@ -71,6 +74,10 @@ final class ShipmondoControllerTest extends TestCase
 
     private Session $session;
 
+    private RequestStack $requestStack;
+
+    private CsrfTokenManager $csrfTokenManager;
+
     private RecordingLogger $logger;
 
     private RegisteredWebhooks $registeredWebhooks;
@@ -91,6 +98,11 @@ final class ShipmondoControllerTest extends TestCase
         $this->twig = $this->prophesize(Environment::class);
         $this->router = $this->prophesize(RouterInterface::class);
         $this->session = new Session(new MockArraySessionStorage());
+        $request = new Request();
+        $request->setSession($this->session);
+        $this->requestStack = new RequestStack();
+        $this->requestStack->push($request);
+        $this->csrfTokenManager = new CsrfTokenManager(null, new SessionTokenStorage($this->requestStack));
         $this->logger = new RecordingLogger();
 
         $this->paymentMethods = [new PaymentMethod()];
@@ -361,7 +373,7 @@ final class ShipmondoControllerTest extends TestCase
             return true;
         }))->willReturn('<h1>Shipmondo</h1>')->shouldBeCalledOnce();
 
-        $this->controller()->index(self::post(['payment_methods' => [1 => '11']]));
+        $this->controller()->index($this->mappingsPost(['payment_methods' => [1 => '11']]));
     }
 
     /**
@@ -500,7 +512,7 @@ final class ShipmondoControllerTest extends TestCase
         $this->paymentMethodRepository->add($paymentMethod)->shouldBeCalledOnce();
 
         // the empty choice removes a mapping, and an unknown payment method must not stop the mapping of the following ones
-        $this->controller()->index(self::post(['payment_methods' => [1 => '', 2 => '12', 3 => '11']]));
+        $this->controller()->index($this->mappingsPost(['payment_methods' => [1 => '', 2 => '12', 3 => '11']]));
 
         self::assertNull($unmapped->getShipmondoId());
         self::assertSame(11, $paymentMethod->getShipmondoId());
@@ -517,7 +529,7 @@ final class ShipmondoControllerTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
 
-        $this->controller()->index(self::post(['payment_methods' => [1 => '11']]));
+        $this->controller()->index($this->mappingsPost(['payment_methods' => [1 => '11']]));
     }
 
     /**
@@ -534,7 +546,7 @@ final class ShipmondoControllerTest extends TestCase
         $this->shippingMethodRepository->add($shippingMethod)->shouldBeCalledOnce();
 
         // an unknown shipping method must not stop the mapping of the following ones
-        $this->controller()->index(self::post([
+        $this->controller()->index($this->mappingsPost([
             'listed_shipping_methods' => ['99', '1'],
             'shipping_methods' => [99 => ['21'], 1 => ['664116', '664115']],
         ]));
@@ -561,7 +573,7 @@ final class ShipmondoControllerTest extends TestCase
         $this->shippingMethodRepository->add($cleared)->shouldBeCalledOnce();
         $this->shippingMethodRepository->add($mapped)->shouldBeCalledOnce();
 
-        $this->controller()->index(self::post(['listed_shipping_methods' => ['1', '2'], 'shipping_methods' => [2 => ['664116']]]));
+        $this->controller()->index($this->mappingsPost(['listed_shipping_methods' => ['1', '2'], 'shipping_methods' => [2 => ['664116']]]));
 
         self::assertSame([], $cleared->getAllowedShipmentTemplates());
         self::assertSame([664116], $mapped->getAllowedShipmentTemplates());
@@ -581,7 +593,7 @@ final class ShipmondoControllerTest extends TestCase
         $this->shippingMethodRepository->add($shippingMethod)->shouldBeCalledOnce();
 
         // no shipping_methods at all
-        $this->controller()->index(self::post(['listed_shipping_methods' => ['1']]));
+        $this->controller()->index($this->mappingsPost(['listed_shipping_methods' => ['1']]));
 
         self::assertSame([], $shippingMethod->getAllowedShipmentTemplates());
     }
@@ -600,7 +612,7 @@ final class ShipmondoControllerTest extends TestCase
         $this->shippingMethodRepository->find(1)->willReturn($shippingMethod);
         $this->shippingMethodRepository->add($shippingMethod)->shouldBeCalledOnce();
 
-        $this->controller()->index(self::post(['shipping_methods' => [1 => ['664116']]]));
+        $this->controller()->index($this->mappingsPost(['shipping_methods' => [1 => ['664116']]]));
 
         self::assertSame([664116], $shippingMethod->getAllowedShipmentTemplates());
     }
@@ -616,7 +628,7 @@ final class ShipmondoControllerTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
 
-        $this->controller()->index(self::post(['shipping_methods' => [1 => ['21']]]));
+        $this->controller()->index($this->mappingsPost(['shipping_methods' => [1 => ['21']]]));
     }
 
     /**
@@ -637,6 +649,60 @@ final class ShipmondoControllerTest extends TestCase
     }
 
     /**
+     * The token is checked first, so a request without a valid one asks Shipmondo nothing either
+     *
+     * @test
+     *
+     * @dataProvider mappingsPostsWithoutAValidCsrfToken
+     *
+     * @param array<string, mixed> $parameters
+     */
+    public function it_saves_no_mapping_without_a_valid_csrf_token(array $parameters): void
+    {
+        $this->httpClient->sendRequest(Argument::any())->shouldNotBeCalled();
+        $this->paymentMethodRepository->find(Argument::any())->shouldNotBeCalled();
+        $this->paymentMethodRepository->add(Argument::any())->shouldNotBeCalled();
+        $this->shippingMethodRepository->find(Argument::any())->shouldNotBeCalled();
+        $this->shippingMethodRepository->add(Argument::any())->shouldNotBeCalled();
+        $this->twig->render(Argument::cetera())->shouldNotBeCalled();
+
+        $this->expectForbidden(fn () => $this->controller()->index(self::post($parameters)));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function mappingsPostsWithoutAValidCsrfToken(): iterable
+    {
+        foreach (self::invalidCsrfTokens() as $tokenName => [$token]) {
+            yield sprintf('payment methods with %s', $tokenName) => [['payment_methods' => [1 => '11']] + $token];
+            yield sprintf('shipment templates with %s', $tokenName) => [['listed_shipping_methods' => ['1'], 'shipping_methods' => [1 => ['21']]] + $token];
+            // what the form posts when no shipping method has a selection, which removes every allowed shipment template
+            yield sprintf('listed shipping methods with %s', $tokenName) => [['listed_shipping_methods' => ['1']] + $token];
+            // what a template override without the list of shipping methods posts
+            yield sprintf('shipment templates without the listed shipping methods with %s', $tokenName) => [['shipping_methods' => [1 => ['21']]] + $token];
+        }
+    }
+
+    /**
+     * A POST without mapping fields saves nothing, so it needs no token
+     *
+     * @test
+     */
+    public function it_renders_the_page_for_a_post_without_mappings(): void
+    {
+        $this->givenShipmondoApi();
+
+        $this->paymentMethodRepository->find(Argument::any())->shouldNotBeCalled();
+        $this->shippingMethodRepository->find(Argument::any())->shouldNotBeCalled();
+        $this->twig->render(self::TEMPLATE, Argument::type('array'))->willReturn('<h1>Shipmondo</h1>')->shouldBeCalledOnce();
+
+        $response = $this->controller()->index(self::post([]));
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+    }
+
+    /**
      * @test
      */
     public function it_registers_the_webhooks_and_redirects_back_to_the_shipmondo_page(): void
@@ -646,7 +712,7 @@ final class ShipmondoControllerTest extends TestCase
             ->willReturn('/admin/shipmondo')
         ;
 
-        $response = $this->controller()->registerWebhooks();
+        $response = $this->controller()->registerWebhooks($this->registerWebhooksPost());
 
         self::assertSame('/admin/shipmondo', $response->getTargetUrl());
         self::assertSame(['setono_sylius_shipmondo.webhooks_registered'], $this->session->getFlashBag()->peek('success'));
@@ -664,7 +730,7 @@ final class ShipmondoControllerTest extends TestCase
             ->willReturn('/admin/shipmondo')
         ;
 
-        $response = $this->controller()->registerWebhooks();
+        $response = $this->controller()->registerWebhooks($this->registerWebhooksPost());
 
         self::assertSame('/admin/shipmondo', $response->getTargetUrl());
         self::assertSame([], $this->session->getFlashBag()->peek('success'));
@@ -697,7 +763,7 @@ final class ShipmondoControllerTest extends TestCase
             ->willReturn('/admin/shipmondo')
         ;
 
-        $response = $this->controller()->registerWebhooks();
+        $response = $this->controller()->registerWebhooks($this->registerWebhooksPost());
 
         self::assertSame('/admin/shipmondo', $response->getTargetUrl());
         self::assertSame([], $this->session->getFlashBag()->peek('success'));
@@ -717,13 +783,39 @@ final class ShipmondoControllerTest extends TestCase
         $this->webhookRegistrar->register()->willThrow($failure);
 
         try {
-            $this->controller()->registerWebhooks();
+            $this->controller()->registerWebhooks($this->registerWebhooksPost());
             self::fail('The failure was not let through');
         } catch (\LogicException $e) {
             self::assertSame($failure, $e);
         }
 
         self::assertSame([], $this->session->getFlashBag()->peekAll());
+    }
+
+    /**
+     * @test
+     *
+     * @dataProvider invalidCsrfTokens
+     *
+     * @param array<string, string> $token
+     */
+    public function it_registers_no_webhooks_without_a_valid_csrf_token(array $token): void
+    {
+        $this->webhookRegistrar->register()->shouldNotBeCalled();
+
+        $this->expectForbidden(fn () => $this->controller()->registerWebhooks(self::post($token)));
+
+        self::assertSame([], $this->session->getFlashBag()->peekAll());
+        self::assertSame([], $this->logger->records);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function invalidCsrfTokens(): iterable
+    {
+        yield 'no token' => [[]];
+        yield 'a forged token' => [['_csrf_token' => 'forged']];
     }
 
     private function givenShipmondoApi(): void
@@ -815,17 +907,44 @@ final class ShipmondoControllerTest extends TestCase
         return Request::create('/admin/shipmondo', 'POST', $parameters);
     }
 
+    /**
+     * Asserts that the action answers 403, as Symfony answers an HttpException
+     */
+    private function expectForbidden(callable $action): void
+    {
+        try {
+            $action();
+            self::fail('The request was not refused');
+        } catch (HttpException $e) {
+            self::assertSame(Response::HTTP_FORBIDDEN, $e->getStatusCode());
+        }
+    }
+
+    /**
+     * The mappings as the page's mapping forms post them, with their CSRF token
+     *
+     * @param array<string, mixed> $parameters
+     */
+    private function mappingsPost(array $parameters): Request
+    {
+        return self::post($parameters + ['_csrf_token' => $this->csrfTokenManager->getToken(ShipmondoController::SAVE_MAPPINGS_CSRF_TOKEN_ID)->getValue()]);
+    }
+
+    /**
+     * What the page's Register webhooks form posts, with its CSRF token
+     */
+    private function registerWebhooksPost(): Request
+    {
+        return self::post(['_csrf_token' => $this->csrfTokenManager->getToken(ShipmondoController::REGISTER_WEBHOOKS_CSRF_TOKEN_ID)->getValue()]);
+    }
+
     private function controller(): ShipmondoController
     {
-        $request = new Request();
-        $request->setSession($this->session);
-        $requestStack = new RequestStack();
-        $requestStack->push($request);
-
         $container = new Container();
         $container->set('twig', $this->twig->reveal());
         $container->set('router', $this->router->reveal());
-        $container->set('request_stack', $requestStack);
+        $container->set('request_stack', $this->requestStack);
+        $container->set('security.csrf.token_manager', $this->csrfTokenManager);
 
         $controller = new ShipmondoController(
             $this->registeredWebhooksRepository->reveal(),

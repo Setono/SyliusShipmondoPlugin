@@ -3,6 +3,8 @@
 {% import '@SyliusUi/Macro/headers.html.twig' as headers %}
 
 {% set header = 'setono_sylius_shipmondo.ui.shipmondo'|trans %}
+{# both mapping forms post the same token: the controller checks it before it saves either #}
+{% set mappingsCsrfToken = csrf_token(constant('Setono\\SyliusShipmondoPlugin\\Controller\\Admin\\ShipmondoController::SAVE_MAPPINGS_CSRF_TOKEN_ID')) %}
 
 {% block title %}{{ header }} {{ parent() }}{% endblock %}
 
@@ -35,6 +37,7 @@
                 {# a stale mapping stays removable, also when Shipmondo has no payment gateway left #}
                 {% elseif shipmondoPaymentMethods|length > 0 or stalePaymentGateways|length > 0 %}
                     <form method="post">
+                        <input type="hidden" name="_csrf_token" value="{{ mappingsCsrfToken }}">
                         <p>{{ (shipmondoPaymentMethods|length > 0 ? 'setono_sylius_shipmondo.ui.map_payment_methods_information' : 'setono_sylius_shipmondo.ui.map_payment_methods_empty_information')|trans|raw }}</p>
                         <table class="ui celled table">
                             <thead>
@@ -102,9 +105,10 @@
                         </div>
                     {% endif %}
                 {% endif %}
-                <a href="{{ path('setono_sylius_shipmondo_admin_shipmondo_register_webhooks') }}" class="ui primary button">
-                    {{ 'setono_sylius_shipmondo.ui.register_webhooks'|trans }}
-                </a>
+                <form action="{{ path('setono_sylius_shipmondo_admin_shipmondo_register_webhooks') }}" method="post">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token(constant('Setono\\SyliusShipmondoPlugin\\Controller\\Admin\\ShipmondoController::REGISTER_WEBHOOKS_CSRF_TOKEN_ID')) }}">
+                    <button type="submit" class="ui primary button">{{ 'setono_sylius_shipmondo.ui.register_webhooks'|trans }}</button>
+                </form>
             </div>
         </div>
     </div>
@@ -130,6 +134,7 @@
                 {# a stale mapping stays removable, also when Shipmondo has no shipment template left #}
                 {% elseif shipmondoShipmentTemplates|length > 0 or staleShipmentTemplates|length > 0 %}
                     <form method="post">
+                        <input type="hidden" name="_csrf_token" value="{{ mappingsCsrfToken }}">
                         <p>{{ (shipmondoShipmentTemplates|length > 0 ? 'setono_sylius_shipmondo.ui.map_shipping_methods_information' : 'setono_sylius_shipmondo.ui.map_shipping_methods_empty_information')|trans|raw }}</p>
                         <table class="ui single line celled table">
                             <thead>
