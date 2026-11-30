@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Setono\SyliusShipmondoPlugin\Provider;
 
-use Setono\Shipmondo\Client\Client;
+use Setono\Shipmondo\Client\ClientInterface;
 use Setono\Shipmondo\Response\PaymentGateway\PaymentGateway;
 use Setono\Shipmondo\Response\ShipmentTemplate\ShipmentTemplate;
 use Setono\SyliusShipmondoPlugin\Model\PaymentMethodInterface;
@@ -24,7 +24,7 @@ final class SetupProvider implements SetupProviderInterface, ResetInterface
     /** @var list<ShipmentTemplate>|null */
     private ?array $shipmentTemplates = null;
 
-    public function __construct(private readonly Client $client)
+    public function __construct(private readonly ClientInterface $client)
     {
     }
 
