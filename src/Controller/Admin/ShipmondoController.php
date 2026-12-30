@@ -14,6 +14,7 @@ use Setono\SyliusShipmondoPlugin\Model\ShippingMethodInterface;
 use Setono\SyliusShipmondoPlugin\Provider\SetupProviderInterface;
 use Setono\SyliusShipmondoPlugin\Registrar\UnreachableWebhookEndpointException;
 use Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrarInterface;
+use Setono\SyliusShipmondoPlugin\Registrar\WebhooksKeyTooShortException;
 use Setono\SyliusShipmondoPlugin\Repository\RegisteredWebhooksRepositoryInterface;
 use Sylius\Component\Core\Repository\PaymentMethodRepositoryInterface;
 use Sylius\Component\Core\Repository\ShippingMethodRepositoryInterface;
@@ -261,6 +262,11 @@ final class ShipmondoController extends AbstractController
             $this->addFlash('error', [
                 'message' => 'setono_sylius_shipmondo.webhooks_not_registered_at_unreachable_endpoint',
                 'parameters' => ['%endpoint%' => $e->endpoint],
+            ]);
+        } catch (WebhooksKeyTooShortException $e) {
+            $this->addFlash('error', [
+                'message' => 'setono_sylius_shipmondo.webhooks_not_registered_with_too_short_webhooks_key',
+                'parameters' => ['%length%' => $e->length, '%minimum_length%' => $e->minimumLength],
             ]);
         } catch (ShipmondoException $e) {
             $failure = ShipmondoFailure::of($e);

@@ -17,6 +17,8 @@ interface WebhookRegistrarInterface
      *
      * @throws UnreachableWebhookEndpointException when Shipmondo can't reach the endpoint, before anything is asked of
      *                                             Shipmondo
+     * @throws WebhooksKeyTooShortException when the webhooks key is too short to sign the webhooks, before anything is
+     *                                      asked of Shipmondo
      * @throws ShipmondoException when a call to Shipmondo fails, which can leave only some of the differences fixed.
      *                            The registration isn't recorded
      */

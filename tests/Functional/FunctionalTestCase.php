@@ -25,6 +25,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShipmondoApiStub;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShopFixtures;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\TestApplication;
+use Tests\Setono\SyliusShipmondoPlugin\Support\ReplacesTheWebhooksKey;
 use Tests\Setono\SyliusShipmondoPlugin\Support\Webhooks;
 use Webmozart\Assert\Assert;
 
@@ -45,6 +46,8 @@ use Webmozart\Assert\Assert;
  */
 abstract class FunctionalTestCase extends WebTestCase
 {
+    use ReplacesTheWebhooksKey;
+
     /**
      * Where an admin registered the webhooks, in a test that records a registration
      */
@@ -99,6 +102,8 @@ abstract class FunctionalTestCase extends WebTestCase
 
         $this->observer?->close();
         $this->observer = null;
+
+        $this->restoreTheWebhooksKey();
 
         $restoreFailure = null;
         if (static::commitsForReal()) {

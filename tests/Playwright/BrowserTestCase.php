@@ -20,6 +20,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShipmondoApiStub;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShopFixtures;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\TestApplication;
+use Tests\Setono\SyliusShipmondoPlugin\Support\ReplacesTheWebhooksKey;
 use Webmozart\Assert\Assert;
 
 /**
@@ -38,6 +39,8 @@ use Webmozart\Assert\Assert;
  */
 abstract class BrowserTestCase extends PlaywrightTestCase
 {
+    use ReplacesTheWebhooksKey;
+
     public const REGULAR_SHIPPING_METHOD_CODE = ShopFixtures::REGULAR_SHIPPING_METHOD_CODE;
 
     public const REGULAR_SHIPPING_METHOD_NAME = ShopFixtures::REGULAR_SHIPPING_METHOD_NAME;
@@ -86,6 +89,8 @@ abstract class BrowserTestCase extends PlaywrightTestCase
         // test's requests would stay in memory: a request's session reaches back into its container
         $this->handledRequests = [];
         unset($this->fixtures, $this->shipmondo, $this->regularShippingMethod);
+
+        $this->restoreTheWebhooksKey();
 
         parent::tearDown();
 

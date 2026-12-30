@@ -20,6 +20,7 @@ use Setono\SyliusShipmondoPlugin\Model\RegisteredWebhooksInterface;
 use Setono\SyliusShipmondoPlugin\Registrar\UnreachableWebhookEndpointException;
 use Setono\SyliusShipmondoPlugin\Registrar\Webhook;
 use Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrar;
+use Setono\SyliusShipmondoPlugin\Registrar\WebhooksKeyTooShortException;
 use Setono\SyliusShipmondoPlugin\Repository\RegisteredWebhooksRepositoryInterface;
 use Setono\SyliusShipmondoPlugin\Webhook\Handler\OrderWebhookHandlers;
 use Sylius\Component\Resource\Factory\Factory;
@@ -399,6 +400,63 @@ final class WebhookRegistrarTest extends TestCase
         yield 'a name under localhost' => ['https://shop.localhost/webhook/shipmondo'];
         // the router generates a path when its context has no host
         yield 'no host' => ['/webhook/shipmondo'];
+    }
+
+    /**
+     * Shipmondo signs the webhooks with HS256, which needs a key of at least 32 bytes. The SDK refuses a shorter one
+     * only once the webhooks are fetched, when the first missing one is built. 1.x took any key
+     *
+     * @test
+     *
+     * @dataProvider webhooksKeysTooShort
+     */
+    public function it_registers_no_webhooks_with_a_webhooks_key_shorter_than_32_bytes(string $webhooksKey, int $length): void
+    {
+        $shipmondo = new ScriptedHttpClient();
+
+        try {
+            $this->registrar($shipmondo, webhooksKey: $webhooksKey)->register();
+            self::fail('The webhooks were registered');
+        } catch (WebhooksKeyTooShortException $e) {
+            self::assertSame($length, $e->length);
+            self::assertSame(32, $e->minimumLength);
+            self::assertSame(sprintf('The webhooks were not registered: the webhooks key is %d bytes long, and it must be at least 32 bytes long.', $length), $e->getMessage());
+        }
+
+        self::assertSame([], $shipmondo->requestLines());
+        self::assertSame([], $this->recorded);
+        self::assertSame([], $this->logger->records);
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function webhooksKeysTooShort(): iterable
+    {
+        // a 1.x shop's key was this long
+        yield '30 bytes' => ['a-30-byte-key-from-1.x-shop!!!', 30];
+        yield '31 bytes' => ['a-webhooks-key-of-only-31-bytes', 31];
+        // 31 bytes, though 16 characters: the length is in bytes
+        yield '31 bytes in 16 characters' => ['æøåæøåæøåæøåæøå!', 31];
+        yield 'empty' => ['', 0];
+    }
+
+    /**
+     * @test
+     */
+    public function it_registers_the_webhooks_with_a_webhooks_key_of_32_bytes(): void
+    {
+        $webhooksKey = 'a-webhooks-key-of-just-32-bytes!';
+        $shipmondo = (new ScriptedHttpClient())
+            ->respond(200, [])
+            ->respond(201, self::webhook(1, 'Shop [9d355b27] - [orders:delete]', self::ENDPOINT, 'delete'))
+        ;
+
+        $this->registrar($shipmondo, self::handlersOf('delete'), webhooksKey: $webhooksKey)->register();
+
+        self::assertSame(['GET webhooks', 'POST webhooks'], $shipmondo->requestLines());
+        self::assertSame([$webhooksKey], array_column(self::created($shipmondo), 'key'));
+        self::assertCount(1, $this->recorded);
     }
 
     /**
