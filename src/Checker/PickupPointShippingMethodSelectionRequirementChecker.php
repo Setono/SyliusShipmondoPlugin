@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Setono\SyliusShipmondoPlugin\Checker;
 
-use Setono\SyliusShipmondoPlugin\Model\ShipmentInterface;
 use Setono\SyliusShipmondoPlugin\Model\ShippingMethodInterface;
 use Sylius\Component\Core\Checker\OrderShippingMethodSelectionRequirementCheckerInterface;
 use Sylius\Component\Core\Model\OrderInterface;
 
 /**
- * Requires the shipping step while a shipment's shipping method has pickup point delivery and the shipment has no
- * pickup point, since the pickup point picker is only on the shipping step. Sylius skips the shipping step, when the
- * channel allows it, for an order whose every shipment has exactly one shipping method to choose from
+ * Requires the shipping step for a shipment whose shipping method has pickup point delivery, since the pickup point
+ * picker is only on the shipping step. Sylius asks again after every address step, so this also holds when the
+ * shipment already has a pickup point, which the customer chose near the shipping address before
  */
 final readonly class PickupPointShippingMethodSelectionRequirementChecker implements OrderShippingMethodSelectionRequirementCheckerInterface
 {
@@ -27,10 +26,6 @@ final readonly class PickupPointShippingMethodSelectionRequirementChecker implem
         }
 
         foreach ($order->getShipments() as $shipment) {
-            if (!$shipment instanceof ShipmentInterface || null !== $shipment->getShipmondoPickupPoint()) {
-                continue;
-            }
-
             $shippingMethod = $shipment->getMethod();
             if ($shippingMethod instanceof ShippingMethodInterface && $shippingMethod->isPickupPointDelivery()) {
                 return true;

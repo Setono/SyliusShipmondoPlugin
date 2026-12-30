@@ -438,6 +438,27 @@ final class PickupPointTest extends FunctionalTestCase
     }
 
     /**
+     * Sylius decides whether to skip the shipping step after every address step, and a pickup point is chosen near the
+     * shipping address
+     *
+     * @test
+     */
+    public function it_does_not_skip_the_shipping_step_when_the_address_step_is_submitted_again_after_a_pickup_point_was_chosen(): void
+    {
+        $this->fixtures->channel->setSkippingShippingStepAllowed(true);
+        $this->entityManager()->flush();
+        $cart = $this->cartOfLoggedInCustomer();
+        $this->submitShippingStep(ShopFixtures::SHIPPING_METHOD_CODE, PickupPoints::JSON);
+        self::assertResponseRedirects('/en_US/checkout/select-payment');
+        $this->submitPaymentStep();
+
+        $this->submitAddressStep();
+
+        self::assertResponseRedirects('/en_US/checkout/select-shipping');
+        self::assertSame(OrderCheckoutStates::STATE_ADDRESSED, $this->orderRow(self::id($cart))['checkout_state']);
+    }
+
+    /**
      * @test
      */
     public function it_still_skips_the_shipping_step_when_the_one_shipping_method_has_no_pickup_point_delivery(): void

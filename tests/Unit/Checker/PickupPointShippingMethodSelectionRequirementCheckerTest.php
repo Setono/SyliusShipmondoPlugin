@@ -31,23 +31,40 @@ final class PickupPointShippingMethodSelectionRequirementCheckerTest extends Tes
     }
 
     /**
-     * The pickup point picker is only on the shipping step
+     * The pickup point picker is only on the shipping step, and a pickup point is chosen near the shipping address,
+     * which the address step can change
      *
      * @test
+     *
+     * @dataProvider shipmentsWithPickupPointDelivery
      */
-    public function it_requires_the_shipping_step_while_a_shipment_with_pickup_point_delivery_has_no_pickup_point(): void
+    public function it_requires_the_shipping_step_for_a_shipment_with_pickup_point_delivery(ShipmentInterface $shipment): void
     {
-        $withPickupPoint = self::shipment(self::shippingMethod(true));
-        $withPickupPoint->setShipmondoPickupPoint(PickupPoints::create());
-        $order = self::order($withPickupPoint, self::shipment(self::shippingMethod(false)), self::shipment(self::shippingMethod(true)));
+        $order = self::order(self::shipment(self::shippingMethod(false)), $shipment);
 
         self::assertTrue($this->checker($order, false)->isShippingMethodSelectionRequired($order));
     }
 
     /**
+     * @return iterable<string, array{ShipmentInterface}>
+     */
+    public static function shipmentsWithPickupPointDelivery(): iterable
+    {
+        $withPickupPoint = self::shipment(self::shippingMethod(true));
+        $withPickupPoint->setShipmondoPickupPoint(PickupPoints::create());
+
+        $withoutThePluginsShipment = new BaseShipment();
+        $withoutThePluginsShipment->setMethod(self::shippingMethod(true));
+
+        yield 'without a pickup point' => [self::shipment(self::shippingMethod(true))];
+        yield 'with a pickup point' => [$withPickupPoint];
+        yield 'a shipment that cannot hold a pickup point' => [$withoutThePluginsShipment];
+    }
+
+    /**
      * @test
      *
-     * @dataProvider shipmentsThatNeedNoShippingStep
+     * @dataProvider shipmentsWithoutPickupPointDelivery
      */
     public function it_lets_sylius_skip_the_shipping_step_otherwise(ShipmentInterface $shipment): void
     {
@@ -59,19 +76,11 @@ final class PickupPointShippingMethodSelectionRequirementCheckerTest extends Tes
     /**
      * @return iterable<string, array{ShipmentInterface}>
      */
-    public static function shipmentsThatNeedNoShippingStep(): iterable
+    public static function shipmentsWithoutPickupPointDelivery(): iterable
     {
-        $withPickupPoint = self::shipment(self::shippingMethod(true));
-        $withPickupPoint->setShipmondoPickupPoint(PickupPoints::create());
-
-        $withoutThePluginsShipment = new BaseShipment();
-        $withoutThePluginsShipment->setMethod(self::shippingMethod(true));
-
-        yield 'a pickup point shipping method with a pickup point' => [$withPickupPoint];
         yield 'no pickup point delivery' => [self::shipment(self::shippingMethod(false))];
         yield 'a shipping method without the plugin\'s setting' => [self::shipment(new BaseShippingMethod())];
         yield 'no shipping method' => [new Shipment()];
-        yield 'a shipment that cannot hold a pickup point' => [$withoutThePluginsShipment];
     }
 
     /**

@@ -495,9 +495,10 @@ shipping method rule no longer matches the cart. Nothing takes the customer back
 
   The translation key is `setono_sylius_shipmondo.checkout.pickup_point.not_chosen` in the `validators` domain, with
   the shipping method's name as `%shippingMethodName%`
-- the checkout doesn't skip the shipping step while a shipment has a shipping method with pickup point delivery and no
-  pickup point. A channel that skips the shipping step when only one shipping method is available now shows the
-  pickup point picker when that shipping method has pickup point delivery
+- the checkout doesn't skip the shipping step for a shipment whose shipping method has pickup point delivery. A
+  channel that skips the shipping step when only one shipping method is available now shows the pickup point picker
+  when that shipping method has pickup point delivery, also when the customer submits the address step again after
+  choosing a pickup point, since the pickup point was chosen near the shipping address
 
 Orders placed before the upgrade are uploaded with the pickup point they have.
 
