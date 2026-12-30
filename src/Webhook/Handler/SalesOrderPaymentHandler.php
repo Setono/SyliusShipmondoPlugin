@@ -9,22 +9,21 @@ use Setono\SyliusShipmondoPlugin\Model\OrderInterface;
 use Setono\SyliusShipmondoPlugin\Webhook\RemoteEvent;
 use Sylius\Abstraction\StateMachine\StateMachineInterface;
 use Sylius\Component\Core\OrderPaymentTransitions;
+use Sylius\Component\Order\OrderTransitions;
 use Sylius\Component\Payment\PaymentTransitions;
 
 /**
- * Keeps the Sylius order's payment state in step with Shipmondo's payment webhooks.
+ * Applies Shipmondo's payment webhooks to the Sylius order. Orders are uploaded while either `paid` or `authorized`, so
+ * Shipmondo may capture an authorized payment later, or void its authorization:
  *
- * Orders are uploaded to Shipmondo while either `paid` or `authorized`, so an authorized payment can be
- * captured (or its authorization voided) later in Shipmondo:
+ * - `orders/payment_captured` completes the Sylius payment(s), so the order's payment state becomes `paid`
+ * - `orders/payment_voided` cancels the Sylius order, since no payment is left to take (docs/adr/0005). Sylius'
+ *   cancellation settles its payments, shipments and stock, and the plugin's deletes the sales order in Shipmondo
+ *   ({@see \Setono\SyliusShipmondoPlugin\EventListener\OrderCancellationListener}). Every void counts as a full one,
+ *   but `sylius_order` `cancel` would cancel a paid order too, so the order is cancelled only while its payment state
+ *   can be cancelled, i.e. nothing of it was captured
  *
- * - `orders/payment_captured` → completes the Sylius payment(s), so the order's payment state becomes `paid`
- * - `orders/payment_voided` → cancels the order's payment state
- *
- * Capture is applied to the individual payments (so they end up `completed` and consistent), while a void
- * is applied to the order payment state machine directly: cancelling a payment makes Sylius spawn a
- * replacement payment (its "let the customer pay again" flow), which is not what a voided authorization
- * means here. Every transition is `can()`-guarded, so an already-paid order is a safe no-op. The state
- * machine callbacks resolve the order's payment state (and order state) on transition.
+ * Every transition is `can()`-guarded, so a webhook for an order that is already paid or cancelled changes nothing.
  */
 final readonly class SalesOrderPaymentHandler implements OrderWebhookHandlerInterface
 {
@@ -59,8 +58,9 @@ final readonly class SalesOrderPaymentHandler implements OrderWebhookHandlerInte
 
     private function void(OrderInterface $order): void
     {
-        if ($this->stateMachine->can($order, OrderPaymentTransitions::GRAPH, OrderPaymentTransitions::TRANSITION_CANCEL)) {
-            $this->stateMachine->apply($order, OrderPaymentTransitions::GRAPH, OrderPaymentTransitions::TRANSITION_CANCEL);
+        if ($this->stateMachine->can($order, OrderPaymentTransitions::GRAPH, OrderPaymentTransitions::TRANSITION_CANCEL) &&
+            $this->stateMachine->can($order, OrderTransitions::GRAPH, OrderTransitions::TRANSITION_CANCEL)) {
+            $this->stateMachine->apply($order, OrderTransitions::GRAPH, OrderTransitions::TRANSITION_CANCEL);
         }
     }
 }

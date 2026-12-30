@@ -93,17 +93,64 @@ final class ShipmondoWebhookTest extends FunctionalTestCase
     /**
      * @test
      */
-    public function it_cancels_the_payment_state_when_shipmondo_reports_the_authorization_voided(): void
+    public function it_cancels_an_authorized_order_when_shipmondo_reports_its_payment_voided(): void
     {
         $order = $this->uploadedOrder(authorized: true);
+        $this->shipmondo->respond('DELETE', 'sales_orders/' . self::SHIPMONDO_ID, 204, null);
 
-        // no voided delivery was captured from the sandbox; the action header is what tells the events apart
-        $this->postWebhook('Orders', 'payment_voided', $this->payload('orders_payment_captured', $order));
+        $this->postWebhook('Orders', 'payment_voided', $this->voidedPayload($order));
 
         self::assertResponseStatusCodeSame(200);
-        self::assertSame(OrderPaymentStates::STATE_CANCELLED, $this->orderRow(self::id($order))['payment_state']);
-        // the payment itself is left alone, so Sylius does not spawn a replacement payment
-        self::assertSame(['authorized'], $this->paymentStates($order));
+        $row = $this->orderRow(self::id($order));
+        self::assertSame(
+            [OrderInterface::STATE_CANCELLED, OrderPaymentStates::STATE_CANCELLED, OrderShippingStates::STATE_CANCELLED],
+            [$row['state'], $row['payment_state'], $row['shipping_state']],
+        );
+        self::assertSame(['cancelled'], $this->shipmentStates($order));
+        // Sylius adds no replacement payment to an order it cancels
+        self::assertSame(['cancelled'], $this->paymentStates($order));
+        self::assertSame(['DELETE sales_orders/' . self::SHIPMONDO_ID], $this->shipmondo->requestLines());
+        self::assertSame([OrderInterface::SHIPMONDO_STATE_CANCELLED, null], [$row['shipmondo_state'], $row['shipmondo_id']]);
+    }
+
+    /**
+     * @test
+     */
+    public function it_changes_nothing_when_shipmondo_reports_the_payment_of_a_paid_order_voided(): void
+    {
+        $order = $this->uploadedOrder();
+        $before = $this->orderRow(self::id($order));
+
+        $this->postWebhook('Orders', 'payment_voided', $this->voidedPayload($order));
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame($before, $this->orderRow(self::id($order)));
+        self::assertSame(['completed'], $this->paymentStates($order));
+        self::assertSame([], $this->shipmondo->requestLines());
+    }
+
+    /**
+     * Shipmondo couldn't delete the sales order when the order was cancelled, so the order is still linked to it
+     *
+     * @test
+     */
+    public function it_changes_nothing_when_shipmondo_reports_the_payment_of_a_cancelled_order_voided(): void
+    {
+        $order = $this->uploadedOrder(authorized: true);
+        $this->shipmondo->respond('DELETE', 'sales_orders/' . self::SHIPMONDO_ID, 500, ['error' => 'Internal Server Error']);
+        $this->cancel($order);
+        $before = $this->orderRow(self::id($order));
+        self::assertSame(
+            [OrderInterface::STATE_CANCELLED, OrderInterface::SHIPMONDO_STATE_UPLOADED_TO_SHIPMONDO],
+            [$before['state'], $before['shipmondo_state']],
+        );
+        $requestsBefore = $this->shipmondo->requestLines();
+
+        $this->postWebhook('Orders', 'payment_voided', $this->voidedPayload($order));
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame($before, $this->orderRow(self::id($order)));
+        self::assertSame($requestsBefore, $this->shipmondo->requestLines());
     }
 
     /**
@@ -248,6 +295,17 @@ final class ShipmondoWebhookTest extends FunctionalTestCase
         $payload['order_id'] = $order->getNumber();
 
         return $payload;
+    }
+
+    /**
+     * No voided delivery was captured from the sandbox, and the handler reads only the action header, so a captured
+     * payment's payload stands in
+     *
+     * @return array<string, mixed>
+     */
+    private function voidedPayload(OrderInterface $order): array
+    {
+        return $this->payload('orders_payment_captured', $order);
     }
 
     /**

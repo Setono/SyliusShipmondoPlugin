@@ -16,6 +16,7 @@ For most installations the required changes are:
   payment the provider has already captured, or switch that capture off, since the `orders / payment_captured` webhook
   now completes the payments, and note that it then also captures the payments of a sales order that is only marked
   as paid (section 4)
+- note that a payment voided in Shipmondo now cancels the Sylius order (section 4)
 - check the orders that 1.x left stuck in `uploading_to_shipmondo` against Shipmondo, then link or reset them
   (section 6)
 - if you monitor the `setono:sylius-shipmondo:upload-orders` cron job, note that it now fails only when the upload
@@ -192,7 +193,7 @@ nothing acted on them. In 2.x the plugin **reacts to webhooks immediately**:
   (back to `pending` via the new `reset` transition, clearing its `shipmondoId`), so the next
   `upload-orders` run re-uploads it. This only happens when the deleted sales order is the one the order
   is linked to (its `shipmondoId`); deleting a duplicate with the same order number is ignored. It is
-  deliberately *not* treated as a cancellation — cancelling an order is a Sylius-side decision.
+  deliberately *not* treated as a cancellation, since the order is uploaded again.
 - `orders / payment_captured` completes the Sylius payment(s), so the order's payment state becomes `paid`
   (orders are uploaded while either `paid` or `authorized`, so an authorized payment can be captured
   later in Shipmondo). The plugin applies Sylius's `complete` transition on the `sylius_payment` graph to each
@@ -207,7 +208,14 @@ nothing acted on them. In 2.x the plugin **reacts to webhooks immediately**:
   - Shipmondo also sends `orders / payment_captured` for a sales order that is only marked as paid, with no capture,
     and the plugin doesn't tell the two apart. The payments are completed then too, so a payment plugin that captures
     on `complete` takes the authorized money, though Shipmondo took none.
-- `orders / payment_voided` cancels the order's payment state.
+- `orders / payment_voided` (Shipmondo gave up the authorization of the sales order's payment) cancels the Sylius
+  order, as an admin's cancel does: Sylius cancels its payments, shipments and payment and shipping states and gives
+  back its stock, and the plugin's cancellation then deletes the sales order in Shipmondo (section 5). Unlike a
+  deleted sales order, which is uploaded again, a void ends the authorization for good: Shipmondo can no longer
+  capture it, and the shop doesn't let the customer pay again. Every void counts as a full one, even one that names an
+  amount. Only an order that is `new`, and whose payment state is `awaiting_payment`, `authorized` or
+  `partially_authorized`, is cancelled: a void of any other order, e.g. one that is paid or already cancelled, changes
+  nothing.
 
 The plugin now **registers only the webhooks it reacts to**: the five above. 1.x registered eleven, including the
 `shipments` and `shipment_monitor` webhooks and `orders / create` and `create_fulfillment`, which nothing acted on.
