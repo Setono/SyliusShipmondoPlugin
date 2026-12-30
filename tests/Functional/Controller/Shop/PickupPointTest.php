@@ -406,7 +406,7 @@ final class PickupPointTest extends FunctionalTestCase
     /**
      * The headings of each pickup point in the HTML the endpoint returned
      *
-     * @return list<list<string>>
+     * @return array<array-key, mixed>
      */
     private function pickupPointHeadings(): array
     {
