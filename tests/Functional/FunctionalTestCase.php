@@ -13,6 +13,7 @@ use Setono\SyliusShipmondoPlugin\Event\SalesOrderMappedEvent;
 use Setono\SyliusShipmondoPlugin\Model\OrderInterface;
 use Sylius\Abstraction\StateMachine\StateMachineInterface;
 use Sylius\Component\Order\OrderTransitions;
+use Sylius\Component\Payment\PaymentTransitions;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -260,6 +261,47 @@ abstract class FunctionalTestCase extends WebTestCase
 
         $stateMachine->apply($order, OrderTransitions::GRAPH, OrderTransitions::TRANSITION_CANCEL);
         $this->entityManager()->flush();
+    }
+
+    /**
+     * Applies the transition of `sylius_payment`, e.g. cancel or fail, to the order's last payment, as a payment
+     * plugin's notify does
+     */
+    protected function applyToLastPayment(OrderInterface $order, string $transition): void
+    {
+        $stateMachine = static::getContainer()->get('sylius_abstraction.state_machine');
+        Assert::isInstanceOf($stateMachine, StateMachineInterface::class);
+
+        $payment = $order->getLastPayment();
+        Assert::notNull($payment);
+
+        $stateMachine->apply($payment, PaymentTransitions::GRAPH, $transition);
+        $this->entityManager()->flush();
+    }
+
+    /**
+     * The transitions of `sylius_payment` after which Sylius 1.14 leaves the order's payment state as it was, e.g.
+     * authorized
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function paymentCancelledOrFailed(): iterable
+    {
+        yield 'cancelled' => [PaymentTransitions::TRANSITION_CANCEL];
+        yield 'failed' => [PaymentTransitions::TRANSITION_FAIL];
+    }
+
+    /**
+     * The states of the order's payments, read from the database in the order they were created
+     *
+     * @return list<string>
+     */
+    protected function paymentStates(OrderInterface $order): array
+    {
+        /** @var list<string> $states */
+        $states = $this->database()->fetchFirstColumn('SELECT state FROM sylius_payment WHERE order_id = ? ORDER BY id', [self::id($order)]);
+
+        return $states;
     }
 
     /**

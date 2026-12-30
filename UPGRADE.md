@@ -96,6 +96,8 @@ For most installations the required changes are:
 - to send a sales order's transaction id, register a transaction id provider; if you set `transactionId` in a
   `SalesOrderMappedEvent` listener, replace that listener with a transaction id provider in the same deploy; and note
   the new warning for an order paid by several gateway payments through one payment gateway (section 35)
+- note that an order that has shipped, or whose payment was cancelled or failed in Sylius, no longer qualifies for
+  upload, and stays pending (section 36)
 
 The renamed SDK classes and the other class changes only matter if you extend the plugin.
 
@@ -1686,6 +1688,42 @@ Only if you construct it yourself: `DataMapper\PaymentDetailsSalesOrderDataMappe
 New: `Provider\TransactionIdProviderInterface`, `Provider\CompositeTransactionIdProvider` and the
 `setono_sylius_shipmondo.transaction_id_provider` tag.
 
+### 36. An order that has shipped, or whose payment was cancelled or failed, no longer qualifies for upload
+
+A pending order qualified for upload when its checkout was completed, it was `new` in Sylius, and its payment state was
+`paid` or `authorized`. Two kinds of order passed that check, though uploading them is wrong, and every way back to
+`pending` led to their upload: the `orders/delete` webhook (section 4), a sales order lookup that finds no sales order
+(section 25) and an admin's retry (section 24)
+([#121](https://github.com/Setono/SyliusShipmondoPlugin/issues/121)).
+
+- **An order that has shipped.** Sylius fulfils an order only once it is both shipped and paid, so an order shipped
+  while its payment is still `authorized` stays `new`. Uploading it again gave Shipmondo a second sales order for goods
+  that were sent.
+- **An order whose payment was cancelled or failed in Sylius**, e.g. by a payment plugin's notify. Sylius 1.14 doesn't
+  resolve the order's payment state on a payment's `cancel` or `fail`, on either state machine backend, so it stays
+  `authorized`, next to the new payment Sylius adds in its place. Uploading the order sent a sales order with no
+  payment gateway and no authorized amount.
+
+A pending order now qualifies for upload only when it also meets both of these:
+
+- **Every shipment is `ready`.** A shipment in any other state, `shipped` or a state another plugin adds, rules the
+  order out. An order without shipments still qualifies. The plugin reads the shipments, not the order's shipping
+  state, which Sylius sets to `shipped` for an order without shipments.
+- **Its `authorized` and `completed` payments add up to at least the order's total.** A cancelled or failed payment no
+  longer counts, and neither does the new payment Sylius adds in its place. A free order without payments still
+  qualifies. This also rules out an order that a gift card plugin resolves as `authorized` from a completed gift card
+  payment and an authorized payment, once the authorized payment is cancelled.
+
+**An order that doesn't qualify stays `pending`**, like any other. It qualifies again once it meets the conditions,
+e.g. when the new payment is completed.
+
+**Listeners of `PreQualifiedUploadableOrdersQueryBuilderCreatedEvent` keep working**, and now narrow the new selection:
+the query builder they get holds both conditions. The conditions are subqueries with aliases of their own, so they
+don't collide with a listener's joins on the order, e.g. of its shipments or payments.
+
+If you replace `Provider\PreQualifiedUploadableOrdersProviderInterface` with a provider of your own, add both
+conditions to it.
+
 ### Unchanged
 
 Shipping-method / payment-method mapping otherwise behaves as in 1.x. Everything else that changed is described
@@ -1703,5 +1741,5 @@ and showing why an order's upload didn't go through, the order id prefix, the up
 requirement with the Shipmondo SDK's 2.0.0-rc.3, registering the webhooks by their difference, the CSRF tokens
 that registering the webhooks and saving the mappings in the admin take, the reminder to map a new payment or
 shipping method, the names of the admin Shipmondo page's template variables for the payment gateways and the
-shipment templates, refusing a webhooks key shorter than 32 bytes when registering the webhooks, and the
-transaction id that a transaction id provider gives for the gateway payment.
+shipment templates, refusing a webhooks key shorter than 32 bytes when registering the webhooks, the transaction id
+that a transaction id provider gives for the gateway payment, and the orders that qualify for upload.

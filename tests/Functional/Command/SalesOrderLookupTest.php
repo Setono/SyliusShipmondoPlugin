@@ -147,6 +147,27 @@ final class SalesOrderLookupTest extends FunctionalTestCase
     }
 
     /**
+     * An order that goes back to pending is uploaded in the same run only if it qualifies for upload
+     *
+     * @test
+     *
+     * @dataProvider paymentCancelledOrFailed
+     */
+    public function it_puts_an_unlinked_order_whose_payment_was_cancelled_or_failed_back_to_pending_without_uploading_it(string $transition): void
+    {
+        $order = $this->unlinkedOrder($this->fixtures->createCustomer(), authorized: true);
+        $this->applyToLastPayment($order, $transition);
+
+        $this->respondWithSalesOrders([]);
+
+        $this->executeCommand(self::COMMAND)->assertCommandIsSuccessful();
+
+        self::assertSame(['GET sales_orders'], $this->shipmondo->requestLines());
+        $row = $this->orderRow(self::id($order));
+        self::assertSame([OrderInterface::SHIPMONDO_STATE_PENDING, null], [$row['shipmondo_state'], $row['shipmondo_id']]);
+    }
+
+    /**
      * Shipmondo has no idempotency key, and may have created the sales order before the call failed. Creating it again
      * could make a duplicate, which could be shipped twice
      *
@@ -344,11 +365,11 @@ final class SalesOrderLookupTest extends FunctionalTestCase
     }
 
     /**
-     * A placed and paid order whose upload made it unlinked at the given time, e.g. '-10 minutes'
+     * A placed and paid, or authorized, order whose upload made it unlinked at the given time, e.g. '-10 minutes'
      */
-    private function unlinkedOrder(CustomerInterface $customer, string $since = '-10 minutes'): OrderInterface
+    private function unlinkedOrder(CustomerInterface $customer, string $since = '-10 minutes', bool $authorized = false): OrderInterface
     {
-        $order = $this->fixtures->createOrder($customer);
+        $order = $this->fixtures->createOrder($customer, paid: !$authorized, authorized: $authorized);
         $order->setShipmondoState(OrderInterface::SHIPMONDO_STATE_UNLINKED);
         $this->entityManager()->flush();
 

@@ -29,6 +29,7 @@ use Sylius\Component\Core\Model\ProductVariantInterface;
 use Sylius\Component\Core\Model\PromotionInterface;
 use Sylius\Component\Core\Model\ShopUserInterface;
 use Sylius\Component\Core\Model\TaxRateInterface;
+use Sylius\Component\Core\OrderCheckoutStates;
 use Sylius\Component\Core\OrderCheckoutTransitions;
 use Sylius\Component\Currency\Model\CurrencyInterface;
 use Sylius\Component\Locale\Model\LocaleInterface;
@@ -380,7 +381,8 @@ final class ShopFixtures
 
     /**
      * A placed order (checkout completed) whose payment is completed ($paid), authorized ($authorized) or still
-     * awaiting payment, optionally delivered to a chosen pickup point
+     * awaiting payment, optionally delivered to a chosen pickup point. Like Sylius's checkout, it skips the shipping
+     * step when no item needs shipping, and the payment step when the order is free
      */
     public function createOrder(
         CustomerInterface $customer,
@@ -390,18 +392,22 @@ final class ShopFixtures
     ): OrderInterface {
         $order = $this->createCart($customer);
 
-        foreach ($order->getShipments() as $shipment) {
-            $shipment->setMethod($this->shippingMethod);
-            if ($shipment instanceof ShipmentInterface) {
-                $shipment->setShipmondoPickupPoint($pickupPoint);
+        if (OrderCheckoutStates::STATE_SHIPPING_SKIPPED !== $order->getCheckoutState()) {
+            foreach ($order->getShipments() as $shipment) {
+                $shipment->setMethod($this->shippingMethod);
+                if ($shipment instanceof ShipmentInterface) {
+                    $shipment->setShipmondoPickupPoint($pickupPoint);
+                }
             }
+            $this->stateMachine()->apply($order, OrderCheckoutTransitions::GRAPH, OrderCheckoutTransitions::TRANSITION_SELECT_SHIPPING);
         }
-        $this->stateMachine()->apply($order, OrderCheckoutTransitions::GRAPH, OrderCheckoutTransitions::TRANSITION_SELECT_SHIPPING);
 
-        foreach ($order->getPayments() as $payment) {
-            $payment->setMethod($this->paymentMethod);
+        if (OrderCheckoutStates::STATE_PAYMENT_SKIPPED !== $order->getCheckoutState()) {
+            foreach ($order->getPayments() as $payment) {
+                $payment->setMethod($this->paymentMethod);
+            }
+            $this->stateMachine()->apply($order, OrderCheckoutTransitions::GRAPH, OrderCheckoutTransitions::TRANSITION_SELECT_PAYMENT);
         }
-        $this->stateMachine()->apply($order, OrderCheckoutTransitions::GRAPH, OrderCheckoutTransitions::TRANSITION_SELECT_PAYMENT);
 
         $order->setNotes('Please leave the parcel at the door');
         $this->stateMachine()->apply($order, OrderCheckoutTransitions::GRAPH, OrderCheckoutTransitions::TRANSITION_COMPLETE);
