@@ -8,10 +8,9 @@ use Setono\SyliusShipmondoPlugin\Provider\TransactionIdProviderInterface;
 use Sylius\Component\Payment\Model\PaymentInterface;
 
 /**
- * A shop's transaction id provider, registered in the test environment only with `autoconfigure: true`, as a shop
- * registers its own. It reads the payment provider's id of the payment from the payment's details, where a payment
- * provider's gateway writes it. The baseline's payments have no such detail, so the other tests upload what a shop
- * without a provider does
+ * A shop's transaction id provider (see config/services_test.yaml). It reads the payment provider's id of the payment
+ * from the payment's details, where a payment provider's gateway writes it. The baseline's payments have no such
+ * detail, so the other tests upload what a shop without a provider does
  */
 final class PaymentDetailsTransactionIdProvider implements TransactionIdProviderInterface
 {

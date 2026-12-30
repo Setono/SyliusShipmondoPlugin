@@ -25,7 +25,7 @@ final class CompositeTransactionIdProviderTest extends TestCase
     /**
      * @test
      */
-    public function the_first_provider_that_gives_a_transaction_id_wins_over_the_later_ones(): void
+    public function it_gives_the_first_transaction_id_a_provider_gives_without_asking_the_later_providers(): void
     {
         $payment = new Payment();
 
@@ -49,15 +49,15 @@ final class CompositeTransactionIdProviderTest extends TestCase
     {
         $payment = new Payment();
 
-        $otherPaymentProvider = $this->prophesize(TransactionIdProviderInterface::class);
-        $otherPaymentProvider->getTransactionId($payment)->willReturn(null);
+        $withoutId = $this->prophesize(TransactionIdProviderInterface::class);
+        $withoutId->getTransactionId($payment)->willReturn(null);
 
-        $paymentProvider = $this->prophesize(TransactionIdProviderInterface::class);
-        $paymentProvider->getTransactionId($payment)->willReturn('222');
+        $withId = $this->prophesize(TransactionIdProviderInterface::class);
+        $withId->getTransactionId($payment)->willReturn('222');
 
         $provider = new CompositeTransactionIdProvider();
-        $provider->add($otherPaymentProvider->reveal());
-        $provider->add($paymentProvider->reveal());
+        $provider->add($withoutId->reveal());
+        $provider->add($withId->reveal());
 
         self::assertSame('222', $provider->getTransactionId($payment));
     }
@@ -69,11 +69,11 @@ final class CompositeTransactionIdProviderTest extends TestCase
     {
         $payment = new Payment();
 
-        $otherPaymentProvider = $this->prophesize(TransactionIdProviderInterface::class);
-        $otherPaymentProvider->getTransactionId($payment)->willReturn(null);
+        $withoutId = $this->prophesize(TransactionIdProviderInterface::class);
+        $withoutId->getTransactionId($payment)->willReturn(null);
 
         $provider = new CompositeTransactionIdProvider();
-        $provider->add($otherPaymentProvider->reveal());
+        $provider->add($withoutId->reveal());
 
         self::assertNull($provider->getTransactionId($payment));
     }
