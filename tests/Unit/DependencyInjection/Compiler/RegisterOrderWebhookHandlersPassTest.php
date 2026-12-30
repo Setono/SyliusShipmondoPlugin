@@ -57,7 +57,7 @@ final class RegisterOrderWebhookHandlersPassTest extends AbstractCompilerPassTes
         $this->registerService('not_a_handler', \stdClass::class)->addTag(self::TAG);
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('The service "not_a_handler" is tagged "setono_sylius_shipmondo.order_webhook_handler", so it must implement "Setono\SyliusShipmondoPlugin\Webhook\Handler\OrderWebhookHandlerInterface"');
+        $this->expectExceptionMessage('The service "not_a_handler" is tagged "setono_sylius_shipmondo.order_webhook_handler", so it must implement "' . \Setono\SyliusShipmondoPlugin\Webhook\Handler\OrderWebhookHandlerInterface::class . '"');
 
         $this->compile();
     }
