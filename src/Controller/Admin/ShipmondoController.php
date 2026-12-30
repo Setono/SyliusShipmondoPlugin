@@ -105,9 +105,9 @@ final class ShipmondoController extends AbstractController
         $webhookComparison = null;
         $webhooksFailure = null;
 
-        // this shop's webhooks are compared at the endpoint recorded when setono:sylius-shipmondo:register-webhooks or
-        // the Register webhooks button last registered them, so only when there is one
         if (null !== $this->webhookRegistrar) {
+            // this shop's webhooks are compared at the endpoint recorded when setono:sylius-shipmondo:register-webhooks
+            // or the Register webhooks button last registered them, so only when there is one
             $registeredWebhooks = $this->registeredWebhooksRepository->findLatest();
             $webhooksEndpoint = $registeredWebhooks?->getEndpoint();
 

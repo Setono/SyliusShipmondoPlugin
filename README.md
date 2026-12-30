@@ -258,7 +258,8 @@ php bin/console doctrine:migrations:migrate
 
 ### Register the webhooks
 
-Skip this with the webhooks disabled (see [Without Shipmondo Pro](#without-shipmondo-pro)).
+This doesn't apply with the webhooks disabled (see [Without Shipmondo Pro](#without-shipmondo-pro)). A shop on
+Shipmondo Pro that disables them deletes its webhooks in Shipmondo first, since the plugin leaves them there.
 
 Register the webhooks the plugin handles with Shipmondo, with the "Register webhooks" button on the admin's Shipmondo
 page or on the command line:

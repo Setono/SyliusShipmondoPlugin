@@ -66,7 +66,7 @@ final class SetonoSyliusShipmondoExtension extends AbstractResourceExtension imp
         $container->setParameter('setono_sylius_shipmondo.api.username', $config['api']['username']);
         $container->setParameter('setono_sylius_shipmondo.api.key', $config['api']['key']);
         $container->setParameter('setono_sylius_shipmondo.api.sandbox', $config['api']['sandbox']);
-        // the plugin's webhook routes match only while it is true, since their controllers are left out otherwise
+        // the debug webhook routes match only while it is true, since their controller is left out otherwise
         $container->setParameter('setono_sylius_shipmondo.webhooks.enabled', $webhooksEnabled);
         $container->setParameter('setono_sylius_shipmondo.order_id_prefix', $config['order_id_prefix']);
 
@@ -79,7 +79,7 @@ final class SetonoSyliusShipmondoExtension extends AbstractResourceExtension imp
 
         $loader->load('services.xml');
 
-        // services.xml loads the webhook handlers whatever the switch says: a shop without webhooks catches up through
+        // services.xml loads the webhook handlers whatever the option says: a shop without webhooks catches up through
         // them (docs/adr/0006-a-shop-without-webhooks-reads-its-sales-orders.md)
         if ($webhooksEnabled) {
             $container->setParameter('setono_sylius_shipmondo.webhooks.key', $config['webhooks']['key']);

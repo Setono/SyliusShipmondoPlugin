@@ -246,7 +246,6 @@ final class ShipmondoControllerTest extends TestCase
             self::assertFalse($context['webhooksEnabled']);
             self::assertNull($context['registeredWebhooks']);
             self::assertNull($context['webhookComparison']);
-            // the mappings are as before
             self::assertSame([11, 12], self::ids($context['paymentGateways']));
             self::assertSame([21], self::ids($context['shipmentTemplates']));
 

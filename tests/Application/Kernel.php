@@ -17,17 +17,17 @@ final class Kernel extends BaseKernel
     private const CONFIG_EXTS = '.{php,xml,yaml,yml}';
 
     /**
-     * @param bool $webhooks false boots the application with the plugin's webhooks disabled, as a shop without
+     * @param bool $webhooksEnabled false boots the application with the plugin's webhooks disabled, as a shop without
      *                       Shipmondo Pro configures it, in a cache directory of its own
      */
-    public function __construct(string $environment, bool $debug, private readonly bool $webhooks = true)
+    public function __construct(string $environment, bool $debug, private readonly bool $webhooksEnabled = true)
     {
         parent::__construct($environment, $debug);
     }
 
     public function getCacheDir(): string
     {
-        return $this->getProjectDir() . '/var/cache/' . $this->environment . ($this->webhooks ? '' : '_without_webhooks');
+        return $this->getProjectDir() . '/var/cache/' . $this->environment . ($this->webhooksEnabled ? '' : '_without_webhooks');
     }
 
     public function getLogDir(): string
@@ -48,7 +48,7 @@ final class Kernel extends BaseKernel
 
     protected function build(ContainerBuilder $container): void
     {
-        if (!$this->webhooks) {
+        if (!$this->webhooksEnabled) {
             $container->loadFromExtension('setono_sylius_shipmondo', ['webhooks' => false]);
         }
     }

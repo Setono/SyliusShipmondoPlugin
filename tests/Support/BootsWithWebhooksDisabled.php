@@ -22,6 +22,6 @@ trait BootsWithWebhooksDisabled
         $environment = $options['environment'] ?? 'test';
         Assert::string($environment);
 
-        return new Kernel($environment, (bool) ($options['debug'] ?? true), webhooks: false);
+        return new Kernel($environment, (bool) ($options['debug'] ?? true), webhooksEnabled: false);
     }
 }

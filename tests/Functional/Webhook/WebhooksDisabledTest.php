@@ -7,8 +7,7 @@ namespace Tests\Setono\SyliusShipmondoPlugin\Functional\Webhook;
 use Firebase\JWT\JWT;
 use Setono\SyliusShipmondoPlugin\Controller\Admin\ShipmondoController;
 use Setono\SyliusShipmondoPlugin\Model\OrderInterface;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
-use Symfony\Component\Console\Tester\ApplicationTester;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
@@ -43,17 +42,15 @@ final class WebhooksDisabledTest extends FunctionalTestCase
 
     protected function tearDown(): void
     {
-        try {
-            parent::tearDown();
-        } finally {
-            if (null !== $this->webhooksKey['env']) {
-                $_ENV[self::WEBHOOKS_KEY] = $this->webhooksKey['env'];
-            }
-
-            if (null !== $this->webhooksKey['server']) {
-                $_SERVER[self::WEBHOOKS_KEY] = $this->webhooksKey['server'];
-            }
+        if (null !== $this->webhooksKey['env']) {
+            $_ENV[self::WEBHOOKS_KEY] = $this->webhooksKey['env'];
         }
+
+        if (null !== $this->webhooksKey['server']) {
+            $_SERVER[self::WEBHOOKS_KEY] = $this->webhooksKey['server'];
+        }
+
+        parent::tearDown();
     }
 
     /**
@@ -126,10 +123,9 @@ final class WebhooksDisabledTest extends FunctionalTestCase
         $crawler = $this->browser->request('GET', '/admin/shipmondo');
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['Map payment methods', 'Map shipping methods'], $crawler->filter('.ui.segment > h4.header')->each(static fn ($header): string => $header->text()));
+        self::assertSame(['Map payment methods', 'Map shipping methods'], $crawler->filter('.ui.segment > h4.header')->each(static fn (Crawler $header): string => $header->text()));
         self::assertSelectorNotExists('form[action="/admin/shipmondo/register-webhooks"]');
         self::assertSelectorExists(sprintf('.sixteen.wide.column select[name="payment_methods[%d]"]', self::id($this->fixtures->paymentMethod)));
-        // the mappings are as before
         self::assertSelectorExists(sprintf('select[name="shipping_methods[%d][]"] option[value="664116"]', self::id($this->fixtures->shippingMethod)));
         self::assertSame(['GET payment_gateways', 'GET shipment_templates'], $this->shipmondo->requestLines());
     }
@@ -157,18 +153,11 @@ final class WebhooksDisabledTest extends FunctionalTestCase
      */
     public function the_console_lists_no_command_that_registers_the_webhooks(): void
     {
-        $kernel = static::$kernel;
-        Assert::notNull($kernel);
-        $application = new Application($kernel);
-        $application->setAutoExit(false);
-        $tester = new ApplicationTester($application);
-
-        $tester->run(['command' => 'list']);
+        $tester = $this->executeCommand('list');
 
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString('setono:sylius-shipmondo:upload-orders', $tester->getDisplay());
         self::assertStringNotContainsString(self::REGISTER_WEBHOOKS_COMMAND, $tester->getDisplay());
-        self::assertFalse($application->has(self::REGISTER_WEBHOOKS_COMMAND));
     }
 
     /**

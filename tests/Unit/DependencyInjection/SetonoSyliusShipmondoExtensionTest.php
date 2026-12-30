@@ -257,7 +257,6 @@ final class SetonoSyliusShipmondoExtensionTest extends AbstractExtensionTestCase
             self::assertFalse($this->container->has($id), sprintf('"%s" is registered', $id));
         }
         self::assertFalse($this->container->has(WebhookRegistrarInterface::class));
-        // the admin Shipmondo page still is, without the registrar
         $this->assertContainerBuilderHasServiceDefinitionWithArgument(ShipmondoController::class, 1, new Reference(WebhookRegistrarInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE));
     }
 

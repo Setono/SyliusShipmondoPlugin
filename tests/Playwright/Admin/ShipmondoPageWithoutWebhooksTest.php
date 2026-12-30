@@ -38,7 +38,6 @@ final class ShipmondoPageWithoutWebhooksTest extends BrowserTestCase
         expect($page->getByRole('heading', ['name' => 'Webhooks']))->toHaveCount(0);
         expect($page->getByRole('button', ['name' => 'Register webhooks']))->toHaveCount(0);
         $paymentMethods = $page->locator('.ui.segment:has-text("Map payment methods")');
-        // as wide as the shipping methods below them
         self::assertSame(
             $page->locator('.ui.segment:has-text("Map shipping methods")')->boundingBox()['width'] ?? null,
             $paymentMethods->boundingBox()['width'] ?? null,

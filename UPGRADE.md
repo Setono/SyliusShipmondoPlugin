@@ -1755,8 +1755,8 @@ setono_sylius_shipmondo:
 With the webhooks disabled:
 
 - **No webhook reaches the plugin.** `framework.webhook.routing` gets no `shipmondo` entry, and the plugin's
-  `Webhook\WebhookParser` and `Webhook\WebhookConsumer` aren't registered, so `/webhook/shipmondo` and the plugin's
-  own `/shipmondo/webhook` answer 404.
+  `Webhook\WebhookParser`, the SDK's `Setono\Shipmondo\Webhook\WebhookParser` it wraps and `Webhook\WebhookConsumer`
+  aren't registered, so `/webhook/shipmondo` and the plugin's own `/shipmondo/webhook` answer 404.
 - **Nothing registers webhooks.** `Registrar\WebhookRegistrarInterface` and its service,
   `setono:sylius-shipmondo:register-webhooks` and the debug webhook page aren't registered. The register route of the
   admin Shipmondo page and the debug webhook page's two routes stay in your routing, and answer 404.
@@ -1779,8 +1779,8 @@ is gone.
 while the new `webhooksEnabled` variable is false. `registeredWebhooks` and `webhookComparison` are null then, and
 the register form would answer 404.
 
-**If your own services use `WebhookRegistrarInterface`**, the plugin's `WebhookParser` or `WebhookConsumer`, or the
-`setono_sylius_shipmondo.webhooks.key` parameter, the container fails to compile while the webhooks are disabled.
+**If your own services use one of the services or parameters above**, e.g. `WebhookRegistrarInterface` or
+`setono_sylius_shipmondo.webhooks.key`, the container fails to compile while the webhooks are disabled.
 
 Only if you extend or call the code involved:
 
