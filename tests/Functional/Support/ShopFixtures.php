@@ -24,6 +24,7 @@ use Sylius\Component\Core\Model\ChannelInterface;
 use Sylius\Component\Core\Model\ChannelPricingInterface;
 use Sylius\Component\Core\Model\CustomerInterface;
 use Sylius\Component\Core\Model\OrderItemInterface;
+use Sylius\Component\Core\Model\PaymentInterface;
 use Sylius\Component\Core\Model\ProductInterface;
 use Sylius\Component\Core\Model\ProductVariantInterface;
 use Sylius\Component\Core\Model\PromotionInterface;
@@ -435,6 +436,34 @@ final class ShopFixtures
     public function markAsUploaded(OrderInterface $order, int $shipmondoId): void
     {
         $order->setShipmondoState(OrderInterface::SHIPMONDO_STATE_UPLOADED_TO_SHIPMONDO, [OrderWorkflow::CONTEXT_SALES_ORDER_ID => $shipmondoId]);
+
+        $this->persist($order);
+    }
+
+    /**
+     * A shipment by the baseline shipping method, ready to ship, as an admin who splits the order would add
+     */
+    public function addShipment(OrderInterface $order): void
+    {
+        $shipment = $this->create('sylius.factory.shipment', ShipmentInterface::class);
+        $shipment->setMethod($this->shippingMethod);
+        $shipment->setState(ShipmentInterface::STATE_READY);
+        $order->addShipment($shipment);
+
+        $this->persist($order);
+    }
+
+    /**
+     * A payment by the baseline payment method in the state, written as it is, without the payment state machine
+     */
+    public function addPayment(OrderInterface $order, string $state, int $amount): void
+    {
+        $payment = $this->create('sylius.factory.payment', PaymentInterface::class);
+        $payment->setMethod($this->paymentMethod);
+        $payment->setCurrencyCode(self::CURRENCY_CODE);
+        $payment->setAmount($amount);
+        $payment->setState($state);
+        $order->addPayment($payment);
 
         $this->persist($order);
     }

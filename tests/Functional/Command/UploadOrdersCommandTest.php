@@ -274,7 +274,7 @@ final class UploadOrdersCommandTest extends FunctionalTestCase
      *
      * @test
      *
-     * @dataProvider paymentCancelledOrFailed
+     * @dataProvider paymentCancellationsAndFailures
      */
     public function it_does_not_upload_an_order_whose_payment_was_cancelled_or_failed_before_its_first_upload(string $transition): void
     {

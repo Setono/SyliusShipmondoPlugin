@@ -256,10 +256,7 @@ abstract class FunctionalTestCase extends WebTestCase
      */
     protected function cancel(OrderInterface $order): void
     {
-        $stateMachine = static::getContainer()->get('sylius_abstraction.state_machine');
-        Assert::isInstanceOf($stateMachine, StateMachineInterface::class);
-
-        $stateMachine->apply($order, OrderTransitions::GRAPH, OrderTransitions::TRANSITION_CANCEL);
+        $this->stateMachine()->apply($order, OrderTransitions::GRAPH, OrderTransitions::TRANSITION_CANCEL);
         $this->entityManager()->flush();
     }
 
@@ -269,13 +266,10 @@ abstract class FunctionalTestCase extends WebTestCase
      */
     protected function applyToLastPayment(OrderInterface $order, string $transition): void
     {
-        $stateMachine = static::getContainer()->get('sylius_abstraction.state_machine');
-        Assert::isInstanceOf($stateMachine, StateMachineInterface::class);
-
         $payment = $order->getLastPayment();
         Assert::notNull($payment);
 
-        $stateMachine->apply($payment, PaymentTransitions::GRAPH, $transition);
+        $this->stateMachine()->apply($payment, PaymentTransitions::GRAPH, $transition);
         $this->entityManager()->flush();
     }
 
@@ -285,7 +279,7 @@ abstract class FunctionalTestCase extends WebTestCase
      *
      * @return iterable<string, array{string}>
      */
-    public static function paymentCancelledOrFailed(): iterable
+    public static function paymentCancellationsAndFailures(): iterable
     {
         yield 'cancelled' => [PaymentTransitions::TRANSITION_CANCEL];
         yield 'failed' => [PaymentTransitions::TRANSITION_FAIL];
@@ -314,6 +308,14 @@ abstract class FunctionalTestCase extends WebTestCase
             'UPDATE sylius_order SET state = ?, version = version + 1 WHERE id = ?',
             [OrderInterface::STATE_CANCELLED, self::id($order)],
         );
+    }
+
+    protected function stateMachine(): StateMachineInterface
+    {
+        $stateMachine = static::getContainer()->get('sylius_abstraction.state_machine');
+        Assert::isInstanceOf($stateMachine, StateMachineInterface::class);
+
+        return $stateMachine;
     }
 
     protected function entityManager(): EntityManagerInterface

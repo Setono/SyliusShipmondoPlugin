@@ -147,11 +147,9 @@ final class SalesOrderLookupTest extends FunctionalTestCase
     }
 
     /**
-     * An order that goes back to pending is uploaded in the same run only if it qualifies for upload
-     *
      * @test
      *
-     * @dataProvider paymentCancelledOrFailed
+     * @dataProvider paymentCancellationsAndFailures
      */
     public function it_puts_an_unlinked_order_whose_payment_was_cancelled_or_failed_back_to_pending_without_uploading_it(string $transition): void
     {

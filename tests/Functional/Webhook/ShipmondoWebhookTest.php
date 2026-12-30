@@ -223,7 +223,7 @@ final class ShipmondoWebhookTest extends FunctionalTestCase
      *
      * @test
      *
-     * @dataProvider paymentCancelledOrFailed
+     * @dataProvider paymentCancellationsAndFailures
      */
     public function it_does_not_upload_an_order_whose_payment_was_cancelled_or_failed_again_once_its_sales_order_is_deleted(string $transition): void
     {

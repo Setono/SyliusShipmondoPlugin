@@ -7,12 +7,10 @@ namespace Tests\Setono\SyliusShipmondoPlugin\Functional\Provider;
 use Setono\SyliusShipmondoPlugin\Event\PreQualifiedUploadableOrdersQueryBuilderCreatedEvent;
 use Setono\SyliusShipmondoPlugin\Model\OrderInterface;
 use Setono\SyliusShipmondoPlugin\Provider\PreQualifiedUploadableOrdersProviderInterface;
-use Sylius\Abstraction\StateMachine\StateMachineInterface;
 use Sylius\Component\Core\Model\PaymentInterface;
 use Sylius\Component\Core\Model\ShipmentInterface;
 use Sylius\Component\Core\OrderPaymentStates;
 use Sylius\Component\Core\OrderShippingStates;
-use Sylius\Component\Resource\Factory\FactoryInterface;
 use Sylius\Component\Shipping\ShipmentTransitions;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\FunctionalTestCase;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShopFixtures;
@@ -33,7 +31,7 @@ final class PreQualifiedUploadableOrdersProviderTest extends FunctionalTestCase
         $authorized = $this->fixtures->createOrder($customer, paid: false, authorized: true);
         $this->fixtures->createOrder($customer, paid: false);
 
-        self::assertEqualsCanonicalizing([$paid->getNumber(), $authorized->getNumber()], $this->providedOrders());
+        self::assertEqualsCanonicalizing([$paid->getNumber(), $authorized->getNumber()], $this->providedOrderNumbers());
     }
 
     /**
@@ -49,7 +47,7 @@ final class PreQualifiedUploadableOrdersProviderTest extends FunctionalTestCase
 
         $row = $this->orderRow(self::id($order));
         self::assertSame([OrderInterface::STATE_NEW, OrderShippingStates::STATE_SHIPPED], [$row['state'], $row['shipping_state']]);
-        self::assertSame([], $this->providedOrders());
+        self::assertSame([], $this->providedOrderNumbers());
     }
 
     /**
@@ -58,12 +56,12 @@ final class PreQualifiedUploadableOrdersProviderTest extends FunctionalTestCase
     public function it_leaves_out_an_order_with_one_shipment_shipped_and_one_ready(): void
     {
         $order = $this->fixtures->createOrder($this->fixtures->createCustomer());
-        $this->addShipment($order);
+        $this->fixtures->addShipment($order);
         $this->ship(self::shipments($order)[0]);
 
         $row = $this->orderRow(self::id($order));
         self::assertSame([OrderInterface::STATE_NEW, OrderShippingStates::STATE_PARTIALLY_SHIPPED], [$row['state'], $row['shipping_state']]);
-        self::assertSame([], $this->providedOrders());
+        self::assertSame([], $this->providedOrderNumbers());
     }
 
     /**
@@ -75,7 +73,7 @@ final class PreQualifiedUploadableOrdersProviderTest extends FunctionalTestCase
         self::shipments($order)[0]->setState('returned');
         $this->entityManager()->flush();
 
-        self::assertSame([], $this->providedOrders());
+        self::assertSame([], $this->providedOrderNumbers());
     }
 
     /**
@@ -91,7 +89,7 @@ final class PreQualifiedUploadableOrdersProviderTest extends FunctionalTestCase
 
         self::assertSame([], self::shipments($order));
         self::assertSame(OrderShippingStates::STATE_SHIPPED, $this->orderRow(self::id($order))['shipping_state']);
-        self::assertSame([$order->getNumber()], $this->providedOrders());
+        self::assertSame([$order->getNumber()], $this->providedOrderNumbers());
     }
 
     /**
@@ -109,7 +107,7 @@ final class PreQualifiedUploadableOrdersProviderTest extends FunctionalTestCase
         self::assertSame(0, $order->getTotal());
         self::assertSame([], $this->paymentStates($order));
         self::assertSame(OrderPaymentStates::STATE_PAID, $this->orderRow(self::id($order))['payment_state']);
-        self::assertSame([$order->getNumber()], $this->providedOrders());
+        self::assertSame([$order->getNumber()], $this->providedOrderNumbers());
     }
 
     /**
@@ -130,7 +128,7 @@ final class PreQualifiedUploadableOrdersProviderTest extends FunctionalTestCase
         $this->replacePayments($order, $payments);
 
         self::assertSame(OrderPaymentStates::STATE_AUTHORIZED, $this->orderRow(self::id($order))['payment_state']);
-        self::assertSame($provided ? [$order->getNumber()] : [], $this->providedOrders());
+        self::assertSame($provided ? [$order->getNumber()] : [], $this->providedOrderNumbers());
     }
 
     /**
@@ -182,15 +180,13 @@ final class PreQualifiedUploadableOrdersProviderTest extends FunctionalTestCase
             ;
         });
 
-        self::assertSame([$byUps->getNumber()], $this->providedOrders());
+        self::assertSame([$byUps->getNumber()], $this->providedOrderNumbers());
     }
 
     /**
-     * The numbers of the orders the provider provides
-     *
      * @return list<string|null>
      */
-    private function providedOrders(): array
+    private function providedOrderNumbers(): array
     {
         $provider = static::getContainer()->get(PreQualifiedUploadableOrdersProviderInterface::class);
         Assert::isInstanceOf($provider, PreQualifiedUploadableOrdersProviderInterface::class);
@@ -214,37 +210,19 @@ final class PreQualifiedUploadableOrdersProviderTest extends FunctionalTestCase
         $existing = $order->getLastPayment();
         Assert::isInstanceOf($existing, PaymentInterface::class);
 
-        foreach ($payments as $i => [$state, $amount]) {
-            $payment = 0 === $i ? $existing : $this->create('sylius.factory.payment', PaymentInterface::class);
-            $payment->setMethod($this->fixtures->paymentMethod);
-            $payment->setCurrencyCode(ShopFixtures::CURRENCY_CODE);
-            $payment->setAmount($amount);
-            $payment->setState($state);
-            $order->addPayment($payment);
+        [$state, $amount] = array_shift($payments);
+        $existing->setAmount($amount);
+        $existing->setState($state);
+        $this->entityManager()->flush();
+
+        foreach ($payments as [$state, $amount]) {
+            $this->fixtures->addPayment($order, $state, $amount);
         }
-
-        $this->entityManager()->flush();
-    }
-
-    /**
-     * Adds a second shipment, ready to ship, as an admin who splits the order would
-     */
-    private function addShipment(OrderInterface $order): void
-    {
-        $shipment = $this->create('sylius.factory.shipment', ShipmentInterface::class);
-        $shipment->setMethod($this->fixtures->shippingMethod);
-        $shipment->setState(ShipmentInterface::STATE_READY);
-        $order->addShipment($shipment);
-
-        $this->entityManager()->flush();
     }
 
     private function ship(ShipmentInterface $shipment): void
     {
-        $stateMachine = static::getContainer()->get('sylius_abstraction.state_machine');
-        Assert::isInstanceOf($stateMachine, StateMachineInterface::class);
-
-        $stateMachine->apply($shipment, ShipmentTransitions::GRAPH, ShipmentTransitions::TRANSITION_SHIP);
+        $this->stateMachine()->apply($shipment, ShipmentTransitions::GRAPH, ShipmentTransitions::TRANSITION_SHIP);
         $this->entityManager()->flush();
     }
 
@@ -257,25 +235,5 @@ final class PreQualifiedUploadableOrdersProviderTest extends FunctionalTestCase
         Assert::allIsInstanceOf($shipments, ShipmentInterface::class);
 
         return $shipments;
-    }
-
-    /**
-     * @template T of object
-     *
-     * @param class-string<T> $class
-     *
-     * @return T
-     */
-    private function create(string $factoryId, string $class): object
-    {
-        $factory = static::getContainer()->get($factoryId);
-        Assert::isInstanceOf($factory, FactoryInterface::class);
-
-        $object = $factory->createNew();
-        if (!$object instanceof $class) {
-            throw new \UnexpectedValueException(sprintf('The factory "%s" did not create a %s', $factoryId, $class));
-        }
-
-        return $object;
     }
 }

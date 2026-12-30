@@ -36,7 +36,7 @@ final readonly class PreQualifiedUploadableOrdersProvider implements PreQualifie
         $orderMetadata = $entityManager->getClassMetadata($this->orderRepository->getClassName());
 
         // Subqueries rather than joins keep one row per order, which the batch iterator needs, and aliases of their own
-        // keep them apart from the joins a listener of the event adds. They read the shipments, since the order's
+        // keep them apart from the joins a listener of the event adds. This one reads the shipments, since the order's
         // shipping state can't tell whether anything has shipped: Sylius sets it to shipped for an order without any
         $notReadyShipments = $entityManager->createQueryBuilder()
             ->select('1')
