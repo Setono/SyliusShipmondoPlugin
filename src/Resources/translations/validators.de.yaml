@@ -1,0 +1,8 @@
+setono_sylius_shipmondo:
+    checkout:
+        pickup_point:
+            invalid: 'Der gewählte Abholpunkt konnte nicht gelesen werden. Bitte wählen Sie ihn erneut.'
+            missing: 'Bitte wählen Sie einen Abholpunkt oder eine andere Versandart.'
+    shipping_method:
+        carrier_code:
+            not_blank: 'Wenn die Lieferung an Abholpunkt aktiviert ist, müssen Sie einen Versanddienstleister auswählen.'

@@ -306,6 +306,27 @@ A failed deletion is not retried, only logged, when it is handled inside a datab
 bus's own: when `DeleteOrder` is routed to `sync://`, and when a worker wraps the handling of messages in a transaction
 of its own.
 
+## Translations
+
+The plugin's texts in the admin and the shop, such as the Shipmondo page, the order's Shipmondo state and the pickup
+point picker, ship in these languages:
+
+* English (`en`), the source
+* Danish (`da`), Swedish (`sv`), Norwegian (`no`) and Finnish (`fi`)
+* German (`de`), French (`fr`), Spanish (`es`), Italian (`it`), Dutch (`nl`) and Polish (`pl`)
+* Portuguese (`pt`, European Portuguese), Czech (`cs`), Hungarian (`hu`), Romanian (`ro`) and Ukrainian (`uk`)
+
+Symfony's translator picks the file by language, so `da_DK` uses `da`, `nb_NO` and `nn_NO` use `no`, and `pt_BR` uses
+`pt`. Other locales show the translator's fallback locale, English in a default Sylius app. To change a text, override
+its key in your app's translations, which win over the plugin's, for example:
+
+```yaml
+# translations/messages.da.yaml
+setono_sylius_shipmondo:
+    ui:
+        pickup_point_delivery: Levering til pakkeshop
+```
+
 ## Development
 
 ```shell
