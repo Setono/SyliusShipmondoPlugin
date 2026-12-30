@@ -103,8 +103,6 @@ abstract class FunctionalTestCase extends WebTestCase
         $this->observer?->close();
         $this->observer = null;
 
-        $this->restoreTheWebhooksKey();
-
         $restoreFailure = null;
         if (static::commitsForReal()) {
             try {

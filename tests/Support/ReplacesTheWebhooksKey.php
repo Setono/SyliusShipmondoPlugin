@@ -7,8 +7,8 @@ namespace Tests\Setono\SyliusShipmondoPlugin\Support;
 use Webmozart\Assert\Assert;
 
 /**
- * Lets a test give the shop another SHIPMONDO_WEBHOOKS_KEY than the test application's. The test case puts the
- * application's back in its tearDown() with restoreTheWebhooksKey()
+ * Lets a test give the shop another SHIPMONDO_WEBHOOKS_KEY than the test application's, and puts the application's
+ * back after the test
  */
 trait ReplacesTheWebhooksKey
 {
@@ -29,7 +29,10 @@ trait ReplacesTheWebhooksKey
         $_ENV['SHIPMONDO_WEBHOOKS_KEY'] = $_SERVER['SHIPMONDO_WEBHOOKS_KEY'] = $webhooksKey;
     }
 
-    private function restoreTheWebhooksKey(): void
+    /**
+     * @after
+     */
+    protected function restoreTheWebhooksKey(): void
     {
         if (null === $this->applicationsWebhooksKey) {
             return;

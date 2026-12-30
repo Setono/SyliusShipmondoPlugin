@@ -776,8 +776,6 @@ final class ShipmondoControllerTest extends TestCase
     }
 
     /**
-     * The registrar refuses the key before it asks Shipmondo anything
-     *
      * @test
      */
     public function it_explains_that_the_webhooks_key_is_too_short(): void

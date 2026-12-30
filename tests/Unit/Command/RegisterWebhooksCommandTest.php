@@ -388,8 +388,6 @@ final class RegisterWebhooksCommandTest extends TestCase
     }
 
     /**
-     * The registrar refuses the key before it asks Shipmondo anything
-     *
      * @test
      */
     public function it_fails_and_explains_why_when_the_webhooks_key_is_too_short(): void

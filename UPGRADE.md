@@ -890,8 +890,8 @@ registration, which the admin's Shipmondo page reads to say when the webhooks we
 Shipmondo has registered every webhook, as 1.x did.
 
 **If you dispatch `RegisterWebhooks` from your own code:** call `WebhookRegistrarInterface::register()` instead. It
-throws `UnreachableWebhookEndpointException` (section 19) and the SDK's `ShipmondoException` as they are, not wrapped
-in a `HandlerFailedException`. **If you implement or decorate `WebhookRegistrarInterface`:** record the registration in
+throws `UnreachableWebhookEndpointException` (section 19), `WebhooksKeyTooShortException` (section 34) and the SDK's
+`ShipmondoException` as they are, not wrapped in a `HandlerFailedException`. **If you implement or decorate `WebhookRegistrarInterface`:** record the registration in
 `register()`, or call the inner registrar's, or the admin's Shipmondo page says the webhooks aren't registered. **If your Messenger routing names `RegisterWebhooks`:** remove that route, since the
 class no longer exists. Routing `CommandInterface` now routes `UploadOrder` and `DeleteOrder` only.
 

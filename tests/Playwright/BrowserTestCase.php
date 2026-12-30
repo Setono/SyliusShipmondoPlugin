@@ -90,8 +90,6 @@ abstract class BrowserTestCase extends PlaywrightTestCase
         $this->handledRequests = [];
         unset($this->fixtures, $this->shipmondo, $this->regularShippingMethod);
 
-        $this->restoreTheWebhooksKey();
-
         parent::tearDown();
 
         self::assertSame([], $unexpectedRequests, 'The test made Shipmondo requests it did not stub');

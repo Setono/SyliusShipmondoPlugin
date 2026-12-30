@@ -403,8 +403,7 @@ final class WebhookRegistrarTest extends TestCase
     }
 
     /**
-     * Shipmondo signs the webhooks with HS256, which needs a key of at least 32 bytes. The SDK refuses a shorter one
-     * only once the webhooks are fetched, when the first missing one is built. 1.x took any key
+     * The SDK refuses such a key too, but only once the webhooks are fetched, when the first missing one is built
      *
      * @test
      *
@@ -433,10 +432,8 @@ final class WebhookRegistrarTest extends TestCase
      */
     public static function webhooksKeysTooShort(): iterable
     {
-        // a 1.x shop's key was this long
         yield '30 bytes' => ['a-30-byte-key-from-1.x-shop!!!', 30];
         yield '31 bytes' => ['a-webhooks-key-of-only-31-bytes', 31];
-        // 31 bytes, though 16 characters: the length is in bytes
         yield '31 bytes in 16 characters' => ['æøåæøåæøåæøåæøå!', 31];
         yield 'empty' => ['', 0];
     }

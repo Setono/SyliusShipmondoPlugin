@@ -173,8 +173,7 @@ final class RegisterWebhooksCommandTest extends FunctionalTestCase
     }
 
     /**
-     * The SDK signs the webhooks with HS256, which needs a key of at least 32 bytes, and 1.x took any key. Without the
-     * check, the command would fetch the webhooks and end in the SDK's uncaught exception
+     * Without the check, the command would fetch the webhooks and end in the SDK's uncaught exception
      *
      * @test
      */
@@ -189,7 +188,7 @@ final class RegisterWebhooksCommandTest extends FunctionalTestCase
         $display = (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
         self::assertStringContainsString('[ERROR] The webhooks were not registered, because SHIPMONDO_WEBHOOKS_KEY must be at least 32 bytes long to sign them, and it is 30 bytes long. Set it to a longer key, then register the webhooks again.', $display);
         self::assertStringNotContainsString($webhooksKey, $display);
-        self::assertStringNotContainsString($webhooksKey, print_r($this->logs(), true));
+        self::assertStringNotContainsString($webhooksKey, (string) json_encode($this->logs(), \JSON_PARTIAL_OUTPUT_ON_ERROR));
         self::assertSame([], $this->shipmondo->requests());
         self::assertSame([], $this->webhookRegistrations());
     }

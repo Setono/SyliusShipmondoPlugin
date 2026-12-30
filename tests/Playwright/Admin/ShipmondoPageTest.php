@@ -171,8 +171,6 @@ final class ShipmondoPageTest extends BrowserTestCase
     }
 
     /**
-     * The SDK signs the webhooks with HS256, which needs a key of at least 32 bytes, and 1.x took any key
-     *
      * @test
      */
     public function the_webhooks_are_not_registered_with_a_webhooks_key_shorter_than_32_bytes(): void

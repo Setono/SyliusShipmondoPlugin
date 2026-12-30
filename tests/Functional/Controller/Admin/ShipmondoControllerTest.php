@@ -676,8 +676,7 @@ final class ShipmondoControllerTest extends FunctionalTestCase
     }
 
     /**
-     * The SDK signs the webhooks with HS256, which needs a key of at least 32 bytes, and 1.x took any key. Without the
-     * check, the button would fetch the webhooks and end in an HTTP 500
+     * Without the check, the button would fetch the webhooks and end in an HTTP 500
      *
      * @test
      */
@@ -702,7 +701,7 @@ final class ShipmondoControllerTest extends FunctionalTestCase
         self::assertSelectorNotExists('.message.positive');
         self::assertSelectorTextContains('body', self::WEBHOOKS_NOT_REGISTERED);
         self::assertSelectorTextNotContains('body', $webhooksKey);
-        self::assertStringNotContainsString($webhooksKey, print_r($this->logs(), true));
+        self::assertStringNotContainsString($webhooksKey, (string) json_encode($this->logs(), \JSON_PARTIAL_OUTPUT_ON_ERROR));
     }
 
     /**
