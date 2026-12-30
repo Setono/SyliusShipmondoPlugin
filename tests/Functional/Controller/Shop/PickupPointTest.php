@@ -326,7 +326,7 @@ final class PickupPointTest extends FunctionalTestCase
      *
      * @test
      */
-    public function the_shipment_drops_its_pickup_point_when_sylius_switches_to_a_shipping_method_without_pickup_point_delivery(): void
+    public function it_drops_the_pickup_point_when_sylius_switches_to_a_shipping_method_without_pickup_point_delivery(): void
     {
         $this->fixtures->createRegularShippingMethod();
         $cart = $this->cartOfLoggedInCustomer();
@@ -350,7 +350,7 @@ final class PickupPointTest extends FunctionalTestCase
      *
      * @test
      */
-    public function the_complete_step_asks_for_a_pickup_point_when_sylius_switches_to_another_carriers_pickup_point_delivery(): void
+    public function it_asks_for_a_pickup_point_at_the_complete_step_when_sylius_switches_to_another_carriers_pickup_point_delivery(): void
     {
         $this->fixtures->createOtherCarriersPickupPointShippingMethod();
         $cart = $this->cartOfLoggedInCustomer();
@@ -384,7 +384,7 @@ final class PickupPointTest extends FunctionalTestCase
     /**
      * @test
      */
-    public function the_complete_step_asks_for_a_pickup_point_when_sylius_switches_to_pickup_point_delivery(): void
+    public function it_asks_for_a_pickup_point_at_the_complete_step_when_sylius_switches_to_pickup_point_delivery(): void
     {
         $this->fixtures->createRegularShippingMethod();
         $cart = $this->cartOfLoggedInCustomer();
@@ -408,7 +408,7 @@ final class PickupPointTest extends FunctionalTestCase
      *
      * @test
      */
-    public function the_checkout_does_not_skip_the_shipping_step_while_the_shipment_needs_a_pickup_point(): void
+    public function it_does_not_skip_the_shipping_step_while_the_shipment_needs_a_pickup_point(): void
     {
         $this->fixtures->channel->setSkippingShippingStepAllowed(true);
         $this->entityManager()->flush();
@@ -440,7 +440,7 @@ final class PickupPointTest extends FunctionalTestCase
     /**
      * @test
      */
-    public function the_checkout_still_skips_the_shipping_step_when_the_one_shipping_method_has_no_pickup_point_delivery(): void
+    public function it_still_skips_the_shipping_step_when_the_one_shipping_method_has_no_pickup_point_delivery(): void
     {
         $this->fixtures->channel->setSkippingShippingStepAllowed(true);
         $this->fixtures->shippingMethod->setPickupPointDelivery(false);
@@ -510,9 +510,6 @@ final class PickupPointTest extends FunctionalTestCase
         self::assertResponseRedirects('/en_US/checkout/complete');
     }
 
-    /**
-     * Submits the real complete step form, i.e. places the order
-     */
     private function submitCompleteStep(): void
     {
         $crawler = $this->browser->request('GET', '/en_US/checkout/complete');

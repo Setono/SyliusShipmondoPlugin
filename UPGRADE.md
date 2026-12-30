@@ -488,10 +488,13 @@ shipping method rule no longer matches the cart. Nothing takes the customer back
 - a shipment drops its pickup point whenever its shipping method changes, whatever the new shipping method, also one
   with pickup point delivery and the same carrier. Setting the same shipping method again keeps the pickup point
 - the complete step refuses an order whose shipment has a shipping method with pickup point delivery and no pickup
-  point. It shows "The "GLS pickup point" shipping method delivers to a pickup point. Please go back to the shipping
-  step and choose one." at the top of the page, and the order stays a cart. The translation key is
-  `setono_sylius_shipmondo.checkout.pickup_point.not_chosen` in the `validators` domain, with the shipping method's
-  name as `%shippingMethodName%`
+  point, and the order stays a cart. At the top of the page it shows, e.g. for the shipping method GLS pickup point:
+
+  > The "GLS pickup point" shipping method delivers to a pickup point. Please go back to the shipping step and choose
+  > one.
+
+  The translation key is `setono_sylius_shipmondo.checkout.pickup_point.not_chosen` in the `validators` domain, with
+  the shipping method's name as `%shippingMethodName%`
 - the checkout doesn't skip the shipping step while a shipment has a shipping method with pickup point delivery and no
   pickup point. A channel that skips the shipping step when only one shipping method is available now shows the
   pickup point picker when that shipping method has pickup point delivery

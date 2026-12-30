@@ -60,15 +60,13 @@ final class PickupPointChosenValidatorTest extends ConstraintValidatorTestCase
      */
     public static function shipmentsThatNeedNoPickupPoint(): iterable
     {
+        $withoutThePluginsShipment = new BaseShipment();
+        $withoutThePluginsShipment->setMethod(self::shippingMethod('GLS pickup point', true));
+
         yield 'no pickup point delivery' => [self::shipment(self::shippingMethod('UPS', false))];
         yield 'a shipping method without the plugin\'s setting' => [self::shipment(new BaseShippingMethod())];
         yield 'no shipping method' => [new Shipment()];
-        yield 'a shipment that cannot hold a pickup point' => [(static function (): BaseShipment {
-            $shipment = new BaseShipment();
-            $shipment->setMethod(self::shippingMethod('GLS pickup point', true));
-
-            return $shipment;
-        })()];
+        yield 'a shipment that cannot hold a pickup point' => [$withoutThePluginsShipment];
     }
 
     /**

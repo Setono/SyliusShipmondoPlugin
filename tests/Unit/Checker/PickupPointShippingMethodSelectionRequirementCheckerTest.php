@@ -35,7 +35,7 @@ final class PickupPointShippingMethodSelectionRequirementCheckerTest extends Tes
      *
      * @test
      */
-    public function it_requires_the_shipping_step_while_a_pickup_point_shipping_method_has_no_pickup_point(): void
+    public function it_requires_the_shipping_step_while_a_shipment_with_pickup_point_delivery_has_no_pickup_point(): void
     {
         $withPickupPoint = self::shipment(self::shippingMethod(true));
         $withPickupPoint->setShipmondoPickupPoint(PickupPoints::create());
