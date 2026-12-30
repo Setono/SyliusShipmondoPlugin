@@ -292,6 +292,9 @@ When an order is cancelled in Sylius, the plugin deletes its sales order in Ship
 on the `setono_sylius_shipmondo.command_bus` bus. It is handled synchronously by default, and a failing Shipmondo call
 never fails the cancellation: the admin is told to delete the sales order in Shipmondo, and the failure is logged.
 
+A void in Shipmondo (the `orders / payment_voided` webhook) cancels the order in Sylius too, unless some of its payment
+was captured, so its sales order is deleted the same way.
+
 To delete the sales order in a worker instead, route the command to an asynchronous transport:
 
 ```yaml

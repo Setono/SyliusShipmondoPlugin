@@ -120,6 +120,7 @@ final class ShipmondoWebhookTest extends FunctionalTestCase
     {
         $order = $this->uploadedOrder();
         $before = $this->orderRow(self::id($order));
+        self::assertSame([OrderInterface::STATE_NEW, OrderPaymentStates::STATE_PAID], [$before['state'], $before['payment_state']]);
 
         $this->postWebhook('Orders', 'payment_voided', $this->voidedPayload($order));
 

@@ -63,13 +63,13 @@ final class SalesOrderPaymentHandlerTest extends TestCase
     }
 
     /**
-     * Sylius' own cancellation cancels the payments and the order's payment state
+     * Sylius's own cancellation cancels the payments and the order's payment state
      *
      * @test
      */
     public function it_cancels_the_order_on_payment_voided(): void
     {
-        $this->orderCan(paymentStateCancel: true, cancel: true);
+        $this->orderCan(cancelPaymentState: true, cancelOrder: true);
         $this->stateMachine->apply($this->order, OrderTransitions::GRAPH, OrderTransitions::TRANSITION_CANCEL)->shouldBeCalledOnce();
         $this->stateMachine->apply($this->order, OrderPaymentTransitions::GRAPH, Argument::any())->shouldNotBeCalled();
         $this->stateMachine->apply($this->payment, Argument::cetera())->shouldNotBeCalled();
@@ -95,7 +95,7 @@ final class SalesOrderPaymentHandlerTest extends TestCase
      */
     public function it_does_not_cancel_the_order_when_its_payment_state_cannot_be_cancelled(): void
     {
-        $this->orderCan(paymentStateCancel: false, cancel: true);
+        $this->orderCan(cancelPaymentState: false, cancelOrder: true);
         $this->stateMachine->apply(Argument::cetera())->shouldNotBeCalled();
 
         $this->handle(WebhookAction::PaymentVoided);
@@ -106,16 +106,16 @@ final class SalesOrderPaymentHandlerTest extends TestCase
      */
     public function it_does_not_cancel_the_order_when_the_order_cannot_be_cancelled(): void
     {
-        $this->orderCan(paymentStateCancel: true, cancel: false);
+        $this->orderCan(cancelPaymentState: true, cancelOrder: false);
         $this->stateMachine->apply(Argument::cetera())->shouldNotBeCalled();
 
         $this->handle(WebhookAction::PaymentVoided);
     }
 
-    private function orderCan(bool $paymentStateCancel, bool $cancel): void
+    private function orderCan(bool $cancelPaymentState, bool $cancelOrder): void
     {
-        $this->stateMachine->can($this->order, OrderPaymentTransitions::GRAPH, OrderPaymentTransitions::TRANSITION_CANCEL)->willReturn($paymentStateCancel);
-        $this->stateMachine->can($this->order, OrderTransitions::GRAPH, OrderTransitions::TRANSITION_CANCEL)->willReturn($cancel);
+        $this->stateMachine->can($this->order, OrderPaymentTransitions::GRAPH, OrderPaymentTransitions::TRANSITION_CANCEL)->willReturn($cancelPaymentState);
+        $this->stateMachine->can($this->order, OrderTransitions::GRAPH, OrderTransitions::TRANSITION_CANCEL)->willReturn($cancelOrder);
     }
 
     private function handle(WebhookAction $action): void

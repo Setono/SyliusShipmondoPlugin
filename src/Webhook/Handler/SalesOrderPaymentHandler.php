@@ -17,11 +17,9 @@ use Sylius\Component\Payment\PaymentTransitions;
  * Shipmondo may capture an authorized payment later, or void its authorization:
  *
  * - `orders/payment_captured` completes the Sylius payment(s), so the order's payment state becomes `paid`
- * - `orders/payment_voided` cancels the Sylius order, since no payment is left to take (docs/adr/0005). Sylius'
- *   cancellation settles its payments, shipments and stock, and the plugin's deletes the sales order in Shipmondo
- *   ({@see \Setono\SyliusShipmondoPlugin\EventListener\OrderCancellationListener}). Every void counts as a full one,
- *   but `sylius_order` `cancel` would cancel a paid order too, so the order is cancelled only while its payment state
- *   can be cancelled, i.e. nothing of it was captured
+ * - `orders/payment_voided` cancels the Sylius order (docs/adr/0005), and Sylius's cancellation does the rest. Every
+ *   void counts as a full one, but `sylius_order` `cancel` would cancel a paid order too, so the order is cancelled
+ *   only while its payment state can be cancelled, i.e. nothing of it was captured
  *
  * Every transition is `can()`-guarded, so a webhook for an order that is already paid or cancelled changes nothing.
  */
