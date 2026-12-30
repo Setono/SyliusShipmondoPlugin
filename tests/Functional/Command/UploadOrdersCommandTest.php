@@ -8,6 +8,7 @@ use Setono\SyliusShipmondoPlugin\Event\SalesOrderMappedEvent;
 use Setono\SyliusShipmondoPlugin\Model\OrderInterface;
 use Symfony\Component\Console\Command\Command;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\FunctionalTestCase;
+use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\PaymentDetailsTransactionIdProvider;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShipmondoApiStub;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShopFixtures;
 use Tests\Setono\SyliusShipmondoPlugin\Support\CommandErrors;
@@ -159,6 +160,33 @@ final class UploadOrdersCommandTest extends FunctionalTestCase
         self::assertSame(ShopFixtures::CURRENCY_CODE, $body['payment_details']['currency_code']);
         self::assertSame('Bank transfer', $body['payment_details']['payment_method']);
         self::assertSame((string) ShopFixtures::PAYMENT_METHOD_SHIPMONDO_ID, $body['payment_details']['payment_gateway_id']);
+        // the test application's transaction id provider has no id for the payment
+        self::assertArrayNotHasKey('transaction_id', $body['payment_details']);
+    }
+
+    /**
+     * The test application registers a transaction id provider with autoconfiguration alone, as a shop does, and the
+     * plugin asks it about the order's gateway payment
+     *
+     * @test
+     */
+    public function it_sends_the_transaction_id_a_shops_transaction_id_provider_gives_for_the_gateway_payment(): void
+    {
+        $order = $this->fixtures->createOrder($this->fixtures->createCustomer());
+        $payment = $order->getLastPayment();
+        self::assertNotNull($payment);
+        $payment->setDetails([PaymentDetailsTransactionIdProvider::DETAIL => 222]);
+        $this->entityManager()->flush();
+
+        $this->respondWithThePaymentGateway();
+        $this->shipmondo->respond('POST', 'sales_orders', 201, ['id' => 1001]);
+
+        $this->executeCommand(self::COMMAND)->assertCommandIsSuccessful();
+
+        $body = ShipmondoApiStub::jsonBody($this->shipmondo->requests('POST', 'sales_orders')[0]);
+        self::assertIsArray($body['payment_details']);
+        self::assertSame((string) ShopFixtures::PAYMENT_METHOD_SHIPMONDO_ID, $body['payment_details']['payment_gateway_id']);
+        self::assertSame('222', $body['payment_details']['transaction_id']);
     }
 
     /**

@@ -7,6 +7,7 @@ namespace Setono\SyliusShipmondoPlugin;
 use Setono\CompositeCompilerPass\CompositeCompilerPass;
 use Setono\SyliusShipmondoPlugin\DataMapper\CompositeSalesOrderDataMapper;
 use Setono\SyliusShipmondoPlugin\DependencyInjection\Compiler\RegisterOrderWebhookHandlersPass;
+use Setono\SyliusShipmondoPlugin\Provider\CompositeTransactionIdProvider;
 use Sylius\Bundle\CoreBundle\Application\SyliusPluginTrait;
 use Sylius\Bundle\ResourceBundle\AbstractResourceBundle;
 use Sylius\Bundle\ResourceBundle\SyliusResourceBundle;
@@ -23,6 +24,11 @@ final class SetonoSyliusShipmondoPlugin extends AbstractResourceBundle
         $container->addCompilerPass(new CompositeCompilerPass(
             CompositeSalesOrderDataMapper::class,
             'setono_sylius_shipmondo.sales_order_data_mapper',
+        ));
+
+        $container->addCompilerPass(new CompositeCompilerPass(
+            CompositeTransactionIdProvider::class,
+            'setono_sylius_shipmondo.transaction_id_provider',
         ));
 
         $container->addCompilerPass(new RegisterOrderWebhookHandlersPass());

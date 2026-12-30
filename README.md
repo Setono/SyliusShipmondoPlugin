@@ -286,6 +286,64 @@ kept.
 > command: with the same webhooks key, each install's registration replaces the other's webhooks. Give it a key of its
 > own.
 
+## Sending the transaction id
+
+Shipmondo captures and voids an order's payment through the payment gateway the sales order carries: the one you map
+the payment method to on the admin Shipmondo page. A sales order can also carry a transaction id, the payment
+provider's id of the payment that payment gateway captures. Every payment provider keeps that id in its own way, so the
+plugin sends one only when you register a transaction id provider: a service that implements
+`Setono\SyliusShipmondoPlugin\Provider\TransactionIdProviderInterface`.
+
+The plugin asks the providers only about the gateway payment, the authorized or completed payment made with a payment
+method mapped to the payment gateway the sales order carries, so a payment that failed before the customer paid is
+never asked about. With several providers, it asks them in the order of their tag's priority, highest first, and sends
+the first id one gives. A provider returns `null` for a payment it has no id for, e.g. one another payment provider
+handled. The sales order carries no transaction id:
+
+- when it carries no payment gateway, e.g. because the order was paid through several payment gateways, or with
+  gift cards alone;
+- when several gateway payments go through its payment gateway, e.g. a card payment and a MobilePay payment through
+  one QuickPay payment gateway: one id can't stand for them all, so the upload logs a warning instead, and asks no
+  provider.
+
+For [setono/sylius-quickpay-plugin](https://github.com/Setono/SyliusQuickpayPlugin) 2.x, the provider is a few lines:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shipmondo;
+
+use Setono\SyliusQuickpayPlugin\Quickpay\QuickpayPaymentIdProviderInterface;
+use Setono\SyliusShipmondoPlugin\Provider\TransactionIdProviderInterface;
+use Sylius\Component\Payment\Model\PaymentInterface;
+
+final class QuickpayTransactionIdProvider implements TransactionIdProviderInterface
+{
+    public function __construct(private readonly QuickpayPaymentIdProviderInterface $quickpayPaymentIdProvider)
+    {
+    }
+
+    public function getTransactionId(PaymentInterface $payment): ?string
+    {
+        $quickpayPaymentId = $this->quickpayPaymentIdProvider->tryIdOf($payment);
+
+        return null === $quickpayPaymentId ? null : (string) $quickpayPaymentId;
+    }
+}
+```
+
+`tryIdOf()` returns `null` for a payment whose payment method has no QuickPay gateway, so the provider is safe on every
+payment. With the `config/services.yaml` of a Symfony application, which autowires and autoconfigures the services in
+`src/`, that is all: the plugin tags every service that implements the interface with
+`setono_sylius_shipmondo.transaction_id_provider`. If you register your provider without autoconfiguration, tag it
+yourself.
+
+Don't set the transaction id in a `SalesOrderMappedEvent` listener. The event is dispatched after the plugin has
+mapped the whole sales order, so such a listener replaces the id the plugin chose, and one that reads the order's first
+payment sends a failed payment's id when the customer paid on a later attempt.
+
 ## Cancelled orders and asynchronous deletion
 
 When an order is cancelled in Sylius, the plugin deletes its sales order in Shipmondo through the `DeleteOrder` command

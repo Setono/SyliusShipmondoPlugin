@@ -10,6 +10,7 @@ use Setono\SyliusShipmondoPlugin\Doctrine\Type\RecordedShipmondoFailureType;
 use Setono\SyliusShipmondoPlugin\EventListener\OrderCancellationListener;
 use Setono\SyliusShipmondoPlugin\EventSubscriber\Grid\AddShipmondoToOrderGridSubscriber;
 use Setono\SyliusShipmondoPlugin\Message\Middleware\AbsorbDeleteOrderFailureMiddleware;
+use Setono\SyliusShipmondoPlugin\Provider\TransactionIdProviderInterface;
 use Setono\SyliusShipmondoPlugin\Webhook\Handler\OrderWebhookHandlerInterface;
 use Setono\SyliusShipmondoPlugin\Webhook\WebhookParser;
 use Setono\SyliusShipmondoPlugin\Workflow\OrderWorkflow;
@@ -54,6 +55,11 @@ final class SetonoSyliusShipmondoExtension extends AbstractResourceExtension imp
         $container
             ->registerForAutoconfiguration(OrderWebhookHandlerInterface::class)
             ->addTag('setono_sylius_shipmondo.order_webhook_handler')
+        ;
+
+        $container
+            ->registerForAutoconfiguration(TransactionIdProviderInterface::class)
+            ->addTag('setono_sylius_shipmondo.transaction_id_provider')
         ;
 
         $container->setParameter('setono_sylius_shipmondo.api.username', $config['api']['username']);

@@ -91,6 +91,9 @@ For most installations the required changes are:
 - note that registering the webhooks now refuses a `SHIPMONDO_WEBHOOKS_KEY` shorter than 32 bytes before it asks
   Shipmondo anything, and says so, and if you register them from your own code, expect `WebhooksKeyTooShortException`
   (section 34)
+- to send a sales order's transaction id, register a transaction id provider; if you set `transactionId` in a
+  `SalesOrderMappedEvent` listener, replace that listener with a transaction id provider in the same deploy; and note
+  the new warning for an order paid by several gateway payments through one payment gateway (section 35)
 
 The renamed SDK classes and the other class changes only matter if you extend the plugin.
 
@@ -1593,6 +1596,50 @@ expect the exception, and give the shop a key of at least 32 bytes.
 New translation key: `setono_sylius_shipmondo.webhooks_not_registered_with_too_short_webhooks_key` in the `flashes`
 domain (it takes `%length%` and `%minimum_length%`).
 
+### 35. The sales order carries the transaction id of its gateway payment, which a transaction id provider gives
+
+A sales order can carry a transaction id, the payment provider's id of the payment that its payment gateway captures:
+Shipmondo's API describes `payment_details.transaction_id` as the "Transaction ID of the payment as specified by the
+associated payment gateway". The plugin never sent one. A shop that wanted to send it set `transactionId` in a
+`SalesOrderMappedEvent` listener, which had to repeat the plugin's choice of the gateway payment (section 21), and the
+easy shortcut, the order's first payment, sends a failed payment's id when the customer paid on a later attempt
+([#104](https://github.com/Setono/SyliusShipmondoPlugin/issues/104)).
+
+In 2.x the plugin asks a **transaction id provider**, a service that implements the new
+`Provider\TransactionIdProviderInterface` (`getTransactionId(PaymentInterface $payment): ?string`, with Sylius's
+`Sylius\Component\Payment\Model\PaymentInterface`). It returns the payment provider's id of the payment, or `null`
+when it has none, e.g. because another payment provider handled the payment. Every service that implements the
+interface is autoconfigured with the tag `setono_sylius_shipmondo.transaction_id_provider`, and
+`Provider\CompositeTransactionIdProvider` asks the tagged providers in the order of their tag's priority, highest
+first: the first id one gives wins. The interface is a private alias to the composite (section 13), so you can also
+decorate it. The plugin ships no provider for any payment provider: the README shows the one for
+setono/sylius-quickpay-plugin 2.x.
+
+- When the sales order carries a payment gateway and **one** gateway payment goes through it, the plugin asks the
+  providers about that payment, the one the payment method is named after, and sends what they give as
+  `transaction_id`.
+- When **several** gateway payments go through it, e.g. a card payment and a MobilePay payment through one QuickPay
+  payment gateway, the sales order carries no transaction id, since one id can't stand for the payments whose sum is
+  its authorized amount. No provider is asked, and the upload logs a **warning** naming the order and the payment
+  gateway, also when you register no provider.
+- When the sales order carries no payment gateway (gateway payments through several payment gateways, or none at all,
+  section 21), it carries no transaction id, no provider is asked, and only section 21's warning for several payment
+  gateways is logged.
+
+The payment gateway, the authorized amount and the payment method are sent as before, and a stale payment gateway is
+still sent and logged as an error (section 14). A shop that registers no provider sends what it sent before.
+
+**If you set `transactionId` in a `SalesOrderMappedEvent` listener**, replace that listener with a transaction id
+provider in the same deploy as this upgrade. The event is dispatched after every data mapper, so the listener runs
+after the plugin has set the transaction id and overwrites it, and one that reads the order's first payment sends a
+failed payment's id when the customer paid on a later attempt.
+
+Only if you construct it yourself: `DataMapper\PaymentDetailsSalesOrderDataMapper` takes a
+`Provider\TransactionIdProviderInterface` after its `SetupProviderInterface`.
+
+New: `Provider\TransactionIdProviderInterface`, `Provider\CompositeTransactionIdProvider` and the
+`setono_sylius_shipmondo.transaction_id_provider` tag.
+
 ### Unchanged
 
 Shipping-method / payment-method mapping otherwise behaves as in 1.x. Everything else that changed is described
@@ -1610,4 +1657,5 @@ and showing why an order's upload didn't go through, the order id prefix, the up
 requirement with the Shipmondo SDK's 2.0.0-rc.3, registering the webhooks by their difference, the CSRF tokens
 that registering the webhooks and saving the mappings in the admin take, the reminder to map a new payment or
 shipping method, the names of the admin Shipmondo page's template variables for the payment gateways and the
-shipment templates, and refusing a webhooks key shorter than 32 bytes when registering the webhooks.
+shipment templates, refusing a webhooks key shorter than 32 bytes when registering the webhooks, and the
+transaction id that a transaction id provider gives for the gateway payment.

@@ -8,7 +8,8 @@ use Setono\Shipmondo\Request\SalesOrder\SalesOrderRequest;
 use Setono\SyliusShipmondoPlugin\Model\OrderInterface;
 
 /**
- * This event is dispatched after payment details has been mapped
+ * Dispatched after every sales order data mapper has mapped the order, so what a listener sets on the sales order
+ * replaces what they mapped
  */
 final readonly class SalesOrderMappedEvent
 {

@@ -1,3 +1,7 @@
 services:
     # the transport under every Symfony HTTP client in the test environment, see config/packages/test/framework.yaml
     Tests\Setono\SyliusShipmondoPlugin\Functional\Support\HttpTransportStub: ~
+
+    # a shop's transaction id provider, tagged by autoconfiguration alone
+    Tests\Setono\SyliusShipmondoPlugin\Functional\Support\PaymentDetailsTransactionIdProvider:
+        autoconfigure: true

@@ -33,5 +33,11 @@
 
         <service id="Setono\SyliusShipmondoPlugin\Provider\SetupProviderInterface"
                  alias="Setono\SyliusShipmondoPlugin\Provider\SetupProvider"/>
+
+        <!-- asks the services tagged setono_sylius_shipmondo.transaction_id_provider, which the shop registers -->
+        <service id="Setono\SyliusShipmondoPlugin\Provider\CompositeTransactionIdProvider"/>
+
+        <service id="Setono\SyliusShipmondoPlugin\Provider\TransactionIdProviderInterface"
+                 alias="Setono\SyliusShipmondoPlugin\Provider\CompositeTransactionIdProvider"/>
     </services>
 </container>

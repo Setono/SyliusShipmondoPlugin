@@ -11,6 +11,7 @@ use function Setono\SyliusShipmondoPlugin\formatAmount;
 use Setono\SyliusShipmondoPlugin\Model\OrderInterface;
 use Setono\SyliusShipmondoPlugin\Model\PaymentMethodInterface;
 use Setono\SyliusShipmondoPlugin\Provider\SetupProviderInterface;
+use Setono\SyliusShipmondoPlugin\Provider\TransactionIdProviderInterface;
 use Sylius\Component\Payment\Model\PaymentInterface;
 use Webmozart\Assert\Assert;
 
@@ -23,12 +24,17 @@ use Webmozart\Assert\Assert;
  *
  * The payment method, a label in Shipmondo, is the method of the largest gateway payment through the payment gateway
  * that is sent, or else of the largest authorized or completed payment, the earliest of them on a tie. Shipmondo
- * accepts a payment gateway that no longer exists in it, so the mapper logs an error for one
+ * accepts a payment gateway that no longer exists in it, so the mapper logs an error for one.
+ *
+ * The transaction id is the one the transaction id providers give for the gateway payment through the payment gateway
+ * that is sent. When several go through it, the sales order carries none, since one transaction id can't stand for
+ * the payments whose sum is the authorized amount, and the mapper warns. Without a payment gateway it carries none
  */
 final readonly class PaymentDetailsSalesOrderDataMapper implements SalesOrderDataMapperInterface
 {
     public function __construct(
         private SetupProviderInterface $setupProvider,
+        private TransactionIdProviderInterface $transactionIdProvider,
         private LoggerInterface $logger,
     ) {
     }
@@ -40,6 +46,7 @@ final readonly class PaymentDetailsSalesOrderDataMapper implements SalesOrderDat
 
         $paymentGateway = null;
         $authorizedAmount = null;
+        $transactionId = null;
         // the payments the payment method is named after: the gateway payments when their payment gateway is sent
         $payments = $authorizedOrCompletedPayments;
 
@@ -47,6 +54,7 @@ final readonly class PaymentDetailsSalesOrderDataMapper implements SalesOrderDat
             $paymentGateway = array_key_first($gatewayPayments);
             $payments = $gatewayPayments[$paymentGateway];
             $authorizedAmount = formatAmount(self::sum($payments));
+            $transactionId = $this->transactionId($order, $paymentGateway, $payments);
         } elseif ([] !== $gatewayPayments) {
             $this->logger->warning('The order {order} is paid through several payment gateways, but a sales order carries only one, so the order is uploaded without a payment gateway and an authorized amount, and Shipmondo can\'t capture the order\'s payment', [
                 'order' => $order->getNumber(),
@@ -70,8 +78,26 @@ final readonly class PaymentDetailsSalesOrderDataMapper implements SalesOrderDat
             vatAmount: $amount->vatAmount(),
             vatPercent: $amount->vatPercent(),
             paymentMethod: $paymentMethod?->getName(),
+            transactionId: $transactionId,
             paymentGatewayId: null === $paymentGateway ? null : (string) $paymentGateway,
         );
+    }
+
+    /**
+     * @param non-empty-list<PaymentInterface> $gatewayPayments the gateway payments through the payment gateway that is sent
+     */
+    private function transactionId(OrderInterface $order, int $paymentGateway, array $gatewayPayments): ?string
+    {
+        if (1 === count($gatewayPayments)) {
+            return $this->transactionIdProvider->getTransactionId($gatewayPayments[0]);
+        }
+
+        $this->logger->warning('The order {order} is paid by several gateway payments through the payment gateway {paymentGateway}, but a sales order carries only one transaction id, so the order is uploaded without one', [
+            'order' => $order->getNumber(),
+            'paymentGateway' => $paymentGateway,
+        ]);
+
+        return null;
     }
 
     private function logStalePaymentGateway(OrderInterface $order, PaymentMethodInterface $paymentMethod): void
