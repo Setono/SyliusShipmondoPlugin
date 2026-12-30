@@ -50,7 +50,7 @@ final class RecordedShipmondoFailureTypeTest extends TestCase
     public function it_does_not_store_anything_but_a_shipmondo_failure(): void
     {
         $this->expectException(ConversionException::class);
-        $this->expectExceptionMessage('Expected one of the following types: null, Setono\\SyliusShipmondoPlugin\\Failure\\RecordedShipmondoFailure');
+        $this->expectExceptionMessage('Expected one of the following types: null, ' . \Setono\SyliusShipmondoPlugin\Failure\RecordedShipmondoFailure::class);
 
         self::type()->convertToDatabaseValue(['kind' => 'rejected'], self::platform());
     }
