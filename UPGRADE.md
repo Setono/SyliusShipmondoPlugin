@@ -25,8 +25,8 @@ For most installations the required changes are:
   its Shipmondo state (section 26), and replaces the registered webhooks' version with their endpoint (section 30)
 - note that a shipping method with pickup point delivery now needs a pickup point in checkout, and don't let a
   channel skip the shipping step when its only shipping method has pickup point delivery (section 8)
-- if a template of yours shows a shipment's pickup point, e.g. an order email, read its fields with dot syntax, not
-  brackets: the shipment now holds the pickup point as an object (section 8)
+- if a template of yours shows a shipment's pickup point, e.g. an order email or the customer's order page in the shop,
+  read its fields with dot syntax, not brackets: the shipment now holds the pickup point as an object (section 8)
 - if you monitor `setono:sylius-shipmondo:register-webhooks`, note that it now fails when Shipmondo does (section 9)
 - if you override the admin Shipmondo page's template, add the hidden list of shipping methods (section 10)
 - note that an order with a free item now uploads (section 11)
@@ -73,7 +73,8 @@ For most installations the required changes are:
   and if you call `OrderUploaderInterface::upload()`, read the list of problems it now returns (section 28)
 - upgrade PHP to 8.2 first: the plugin now requires it, with the Shipmondo SDK's 2.0.0-rc.3; and read a pickup point's
   zip code as `zipCode` instead of `zipcode`, both in an override of the shop's pickup point list and in any template
-  of yours that shows a shipment's pickup point, e.g. an order email or an order page (section 29)
+  of yours that shows a shipment's pickup point, e.g. an order email or the customer's order page in the shop
+  (section 29)
 - schedule `setono:sylius-shipmondo:register-webhooks` daily and run it on deploy: registering now fixes only what
   differs in Shipmondo, so that keeps the webhooks matching after an upgrade; and give an install that shares another's
   webhooks key, e.g. a staging copy of production, a key of its own (section 30)
@@ -95,7 +96,9 @@ The renamed SDK classes and the other class changes only matter if you extend th
 composer require setono/sylius-shipmondo-plugin:^2.0@alpha setono/shipmondo-php-sdk:^2.0@rc -w
 ```
 
-The plugin requires `setono/shipmondo-php-sdk` 2.0.0-rc.3 or later (section 29).
+The plugin requires `setono/shipmondo-php-sdk` 2.0.0-rc.3 or later (section 29). `-w` (`--with-dependencies`) lets
+Composer upgrade the dependencies that 1.x locked and 2.x requires at a new major: `firebase/php-jwt` to 7 and, through
+the SDK, `cuyz/valinor` to 2. Without it, Composer keeps them at their locked versions and refuses the update.
 
 The two stability flags are needed while the plugin and the Shipmondo SDK are pre-releases. A stability flag on the
 plugin doesn't carry over to its dependencies, so the SDK, a release candidate, needs its own `@rc`. Instead of the two
@@ -105,10 +108,6 @@ run:
 ```bash
 composer require setono/sylius-shipmondo-plugin:^2.0 -w
 ```
-
-`-w` (`--with-dependencies`) lets Composer upgrade the dependencies that 1.x locked and 2.x requires at a new major:
-`firebase/php-jwt` to 7 and, through the SDK, `cuyz/valinor` to 2. Without it, Composer keeps them at their locked
-versions and refuses the update.
 
 ### 2. Define the `SHIPMONDO_SANDBOX` environment variable (required)
 
@@ -501,6 +500,11 @@ through `ShipmentTrait`, map it with the type `setono_sylius_shipmondo_pickup_po
 **If you replaced `pickup-point-manager.js` or its `insertHtmlCallback`:** the radio buttons must still carry a pickup
 point's JSON, as the pickup point endpoint returns it. That JSON no longer includes `raw`, Shipmondo's whole response
 for the pickup point.
+
+**If a template of yours shows a shipment's pickup point**, e.g. an order email or the customer's order page in the
+shop: the shipment now holds it as the SDK's `PickupPoint`, an object, so read its fields with dot syntax, e.g.
+`shipment.shipmondoPickupPoint.name`. Brackets, as in `shipment.shipmondoPickupPoint['name']`, no longer work. Read its
+zip code as `zipCode` (section 29).
 
 Only if you extend or call the code involved:
 
@@ -1381,13 +1385,13 @@ JSON, and reads only that. Every pickup point stored before, by 1.x or by 2.x un
 point through it, not through the SDK's `PickupPoint::fromArray()`.
 
 **Every template that reads a pickup point's zip code reads `zipCode`** instead of `zipcode`. Twig matches a property's
-name case-sensitively, and `PickupPoint` has no `zipcode()` method, so `zipcode` renders nothing, or throws a
+name case-sensitively, and `PickupPoint` has no getters, so `zipcode` renders nothing, or throws a
 `Twig\Error\RuntimeError` with `strict_variables` on, which TwigBundle turns on in debug by default. Change it in:
 
 - an override of the shop's pickup point list (`shop/ajax/pickup_points.html.twig`): read `pickupPoint.zipCode`
   instead of `pickupPoint.zipcode`
-- any template of yours that shows a shipment's pickup point, e.g. an order email or an order page: read
-  `shipment.shipmondoPickupPoint.zipCode` instead of `shipment.shipmondoPickupPoint.zipcode`
+- any template of yours that shows a shipment's pickup point, e.g. an order email or the customer's order page in the
+  shop: read `shipment.shipmondoPickupPoint.zipCode` instead of `shipment.shipmondoPickupPoint.zipcode`
 
 Only if your own code uses the SDK's classes, e.g. a data mapper of your own, or a `Client` you build yourself:
 
