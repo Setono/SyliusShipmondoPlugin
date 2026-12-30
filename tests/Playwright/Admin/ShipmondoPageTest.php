@@ -99,7 +99,7 @@ final class ShipmondoPageTest extends BrowserTestCase
         $this->visit('/admin/shipmondo');
         $form = $this->paymentMethodsForm();
 
-        expect($form->locator('thead th'))->toHaveText(['Payment method in Sylius', 'Payment gateway in Shipmondo']);
+        self::assertSame(['Payment method in Sylius', 'Payment gateway in Shipmondo'], self::texts($form->locator('thead th')));
         // the dropdown of a payment method mapped to no payment gateway shows the empty option as its placeholder
         expect($this->mappingRow($form, 'Cash on delivery')->locator('.ui.dropdown > .text'))->toHaveExactText('Select payment gateway...');
         expect($form)->not()->toContainText('setono_sylius_shipmondo.');

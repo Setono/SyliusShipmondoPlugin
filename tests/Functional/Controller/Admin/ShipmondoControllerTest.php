@@ -77,7 +77,7 @@ final class ShipmondoControllerTest extends FunctionalTestCase
         );
         self::assertSame(
             'Select payment gateway...',
-            $crawler->filter(sprintf('select[name="payment_methods[%d]"] option[value=""]', self::id($this->fixtures->paymentMethod)))->text(),
+            $form->filter(sprintf('select[name="payment_methods[%d]"] option[value=""]', self::id($this->fixtures->paymentMethod)))->text(),
         );
         self::assertSelectorTextNotContains('body', 'setono_sylius_shipmondo.');
     }

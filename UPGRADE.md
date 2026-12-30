@@ -89,8 +89,8 @@ For most installations the required changes are:
 - note that creating a payment method or a shipping method in the admin now reminds the admin to map it on the admin
   Shipmondo page (section 32)
 - if you override the admin Shipmondo page's template, rename the variables that hold the payment gateways and the
-  shipment templates; and if your translations override the payment mapping's Shipmondo column header or empty option,
-  which now say payment gateway, or your template reads their keys, rename the keys (section 33)
+  shipment templates. If your translations override the payment mapping's Shipmondo column header or empty option, or
+  your template reads their keys, rename those keys too: they now say payment gateway (section 33)
 - note that registering the webhooks now refuses a `SHIPMONDO_WEBHOOKS_KEY` shorter than 32 bytes before it asks
   Shipmondo anything, and says so, and if you register them from your own code, expect `WebhooksKeyTooShortException`
   (section 34)
