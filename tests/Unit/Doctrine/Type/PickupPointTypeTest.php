@@ -37,7 +37,7 @@ final class PickupPointTypeTest extends TestCase
     public function it_does_not_store_anything_but_a_pickup_point(): void
     {
         $this->expectException(ConversionException::class);
-        $this->expectExceptionMessage('Expected one of the following types: null, Setono\\Shipmondo\\Response\\PickupPoint\\PickupPoint');
+        $this->expectExceptionMessage('Expected one of the following types: null, ' . \Setono\Shipmondo\Response\PickupPoint\PickupPoint::class);
 
         self::type()->convertToDatabaseValue(['id' => '96285'], self::platform());
     }
