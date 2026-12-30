@@ -29,6 +29,10 @@ _Avoid_: Upload status, sync state
 The order has no sales order yet and will be uploaded by the next upload run once it qualifies.
 _Avoid_: New, queued
 
+**Qualifies for upload**:
+A pending order qualifies for upload when its checkout is completed, it is still new in Sylius, it is paid or authorized, its authorized and completed payments cover its total, and every shipment is still ready, so nothing of it has shipped. A store can narrow this further. An order that doesn't qualify stays pending.
+_Avoid_: Uploadable, eligible
+
 **Uploading**:
 An upload of the order has started or is waiting to be handled, and hasn't finished.
 _Avoid_: Dispatching
@@ -63,9 +67,18 @@ Shipmondo's preset for shipping a sales order: the carrier and product, and the 
 
 **Payment gateway**:
 Shipmondo's connection to the store's payment provider, with which Shipmondo can capture a sales order's payment when the order is fulfilled. The admin maps each payment method to one, or to none.
+_Avoid_: Shipmondo payment method, payment method in Shipmondo
 
 **Gateway payment**:
 A payment of a Sylius order that is authorized or completed, made with a payment method mapped to a payment gateway. Shipmondo can capture what the order's gateway payments hold only when they all go through one payment gateway: the sales order then carries that payment gateway, and their sum as its authorized amount. Otherwise it carries neither.
+
+**Transaction id**:
+The payment provider's id of the payment that the sales order's payment gateway captures. A sales order carries one only when it carries a payment gateway and one gateway payment goes through it: with several, one id can't stand for them all.
+_Avoid_: payment id (Sylius's own id of a payment)
+
+**Void**:
+Shipmondo giving up the authorization that a sales order's payment gateway holds, so that it can no longer be captured. The Sylius order is then cancelled, since no payment is left to take.
+_Avoid_: cancel payment, release
 
 **Stale mapping**:
 A payment method mapped to a payment gateway, or a shipping method that allows a shipment template, that no longer exists in Shipmondo, e.g. because it was deleted there. The payment gateway or shipment template it points to is called stale too. It is kept until an admin changes it: the Shipmondo page flags it, and the upload of an order that uses it logs it and uploads the order as before.
@@ -110,7 +123,7 @@ A carrier's location, often in a shop, where the customer collects the parcel. T
 _Avoid_: parcel shop, droppoint, service point (Shipmondo's name for it on a sales order)
 
 **Pickup point delivery**:
-A shipping method setting: its shipments are delivered to a pickup point the customer chooses in checkout, searched with the method's carrier. The shipping step doesn't accept such a shipping method without a pickup point, and drops the pickup point chosen for any other shipping method.
+A shipping method setting: its shipments are delivered to a pickup point the customer chooses in checkout, searched with the method's carrier. An order with such a shipping method can't be placed without a pickup point, so the checkout doesn't skip the shipping step for it. A shipment keeps its pickup point only as long as it keeps the shipping method the pickup point was chosen for.
 
 ### Webhooks
 
@@ -119,7 +132,15 @@ Shipmondo's message that something happened to one of its records, named by reso
 _Avoid_: remote event (Symfony's name for it), callback, notification
 
 **Webhook handler**:
-What the plugin does to a Sylius order when a webhook about its sales order arrives, such as shipping the order's shipments when Shipmondo reports the sales order shipped.
+What the plugin does to a Sylius order when a webhook about its sales order arrives, or when a catch-up run reads that sales order, such as shipping the order's shipments when Shipmondo reports the sales order shipped.
+
+**Catch-up run**:
+One pass of reading the store's sales orders from Shipmondo and doing to each linked order what the webhook handlers do when a sales order's status changes, for a store that receives no webhooks or lost some. It reads the sales orders that changed in the last hour, and never acts on payments, since a sales order can't tell a capture from a mark as paid.
+_Avoid_: Sync, poll, reconcile
+
+**Daily check**:
+The catch-up run a store schedules once a day, which reads the sales order of every open order (new in Sylius, uploaded, with a shipment not yet shipped, placed within the last two years) and deletes again the sales order of every order cancelled in Sylius that still has one. An open order whose sales order is gone, archived or cancelled in Shipmondo is only logged.
+_Avoid_: Full sync, nightly sync
 
 **Webhook registration**:
 The set of webhooks the store has asked Shipmondo to send it at its endpoint: one for each action a webhook handler handles. Registering makes the store's own webhooks in Shipmondo (the ones named with its shop id or sent to its endpoint) match that set: it adds the missing ones, including any Shipmondo has deactivated, removes the rest, and leaves those that match. Another store on the same Shipmondo account keeps its own. Registering records the endpoint and when. The store registers again daily, so its webhooks match again after an upgrade changes the actions handled, or someone changes them in Shipmondo. Nothing is registered at an endpoint Shipmondo can't reach, such as one at localhost, so the webhooks registered before are kept.
