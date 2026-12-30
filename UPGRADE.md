@@ -14,8 +14,9 @@ For most installations the required changes are:
   `setono:sylius-shipmondo:register-webhooks`, which now registers only the webhooks the plugin reacts to (section 4)
 - optionally drop the no longer used `setono_sylius_shipmondo__remote_event` table (section 4)
 - if your payment plugin captures at the payment provider when a Sylius payment is completed, make sure it skips a
-  payment the provider has already captured, or switch that capture off: the `orders / payment_captured` webhook now
-  completes the payments, also for a sales order that is only marked as paid (section 4)
+  payment the provider has already captured, or switch that capture off, since the `orders / payment_captured` webhook
+  now completes the payments, and note that it then also captures the payments of a sales order that is only marked
+  as paid (section 4)
 - check the orders that 1.x left stuck in `uploading_to_shipmondo` against Shipmondo, then link or reset them
   (section 6)
 - if you monitor the `setono:sylius-shipmondo:upload-orders` cron job, note that it now fails only when the upload
@@ -187,11 +188,11 @@ nothing acted on them. In 2.x the plugin **reacts to webhooks immediately**:
     already captured, or switch that capture off.** Otherwise the provider refuses the second capture, or accepts it
     and takes the money twice. When it refuses, the payment plugin's exception fails the webhook, and fails it again
     each time Shipmondo sends it or Messenger retries it (see below), so the payments are never completed in Sylius.
-    Only the provider knows whether it has captured a payment: what the plugin stored on the payment may not show a
-    capture made through Shipmondo.
+    The provider knows whether it has captured a payment, but what the payment plugin stored on the payment may not
+    show a capture made through Shipmondo.
   - Shipmondo also sends `orders / payment_captured` for a sales order that is only marked as paid, with no capture,
-    and the webhook doesn't say which of the two happened. The payments are completed then too, so a payment plugin
-    that captures on `complete` takes the authorized money, though Shipmondo took none.
+    and the plugin doesn't tell the two apart. The payments are completed then too, so a payment plugin that captures
+    on `complete` takes the authorized money, though Shipmondo took none.
 - `orders / payment_voided` cancels the order's payment state.
 
 The plugin now **registers only the webhooks it reacts to**: the five above. 1.x registered eleven, including the
