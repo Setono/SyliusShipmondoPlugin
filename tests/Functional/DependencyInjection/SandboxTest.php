@@ -11,9 +11,7 @@ use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\HttpTransportStub;
 use Webmozart\Assert\Assert;
 
 /**
- * Which Shipmondo API the test application's Client calls by SHIPMONDO_SANDBOX, which the `api.sandbox` option
- * defaults to. The container reads the variable when it builds the Client, so each test sets it before it boots the
- * kernel
+ * The container reads SHIPMONDO_SANDBOX when it builds the Client, so each test sets it before it boots the kernel
  */
 final class SandboxTest extends KernelTestCase
 {
