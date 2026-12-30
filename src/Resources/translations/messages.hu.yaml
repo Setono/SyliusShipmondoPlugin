@@ -14,7 +14,7 @@ setono_sylius_shipmondo:
         unread_success: 'A Shipmondo elvégezte, amit kértek tőle, de a válasza megszakadt, vagy nem lehetett beolvasni: %error%'
 
     ui:
-        cancelled: 'Lemondva'
+        cancelled: 'Megszakítva'
         failed: 'Sikertelen'
         last_upload: 'Utolsó feltöltés'
         last_upload_next_step_failed: 'Javítsd ki, ami miatt a feltöltés sikertelen volt, majd próbáld újra a feltöltést.'

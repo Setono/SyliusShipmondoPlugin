@@ -6,11 +6,11 @@ namespace Tests\Setono\SyliusShipmondoPlugin\Unit\Resources;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Translation\IdentityTranslator;
-use Symfony\Component\Yaml\Yaml;
+use Symfony\Component\Translation\Loader\YamlFileLoader;
 
 /**
  * English is the source, and the translator falls back to it, so a key a locale's file lacks shows in English instead
- * of failing anywhere. The domains are the English files, so a domain or a key added to English alone fails here
+ * of failing anywhere
  */
 final class TranslationsTest extends TestCase
 {
@@ -29,7 +29,7 @@ final class TranslationsTest extends TestCase
         $expected = [];
         foreach (self::domains() as $domain) {
             foreach (['en', ...self::LOCALES] as $locale) {
-                $expected[] = sprintf('%s.%s.yaml', $domain, $locale);
+                $expected[] = self::file($domain, $locale);
             }
         }
 
@@ -38,17 +38,17 @@ final class TranslationsTest extends TestCase
         $files = array_map(basename(...), $files);
 
         self::assertSame([], array_values(array_diff($expected, $files)), 'These files are missing');
-        self::assertSame([], array_values(array_diff($files, $expected)), 'These files are no English domain in a locale of the convention');
+        self::assertSame([], array_values(array_diff($files, $expected)), 'These files are not a domain of English in a locale of the convention');
     }
 
     /**
      * @return iterable<string, array{string, string}>
      */
-    public static function provideDomainsAndLocales(): iterable
+    public static function provideLocaleFiles(): iterable
     {
         foreach (self::domains() as $domain) {
             foreach (self::LOCALES as $locale) {
-                yield sprintf('%s.%s', $domain, $locale) => [$domain, $locale];
+                yield self::file($domain, $locale) => [$domain, $locale];
             }
         }
     }
@@ -56,24 +56,39 @@ final class TranslationsTest extends TestCase
     /**
      * @test
      *
-     * @dataProvider provideDomainsAndLocales
+     * @dataProvider provideLocaleFiles
      */
-    public function it_translates_each_english_key_in_englishs_order_and_keeps_what_stays_as_in_english(string $domain, string $locale): void
+    public function it_has_the_keys_of_english_in_the_order_of_english(string $domain, string $locale): void
     {
-        $file = sprintf('%s.%s.yaml', $domain, $locale);
-        $english = self::messages($domain, 'en');
+        $file = self::file($domain, $locale);
+        $english = array_keys(self::messages($domain, 'en'));
+        $translated = array_keys(self::messages($domain, $locale));
+
+        self::assertSame([], array_values(array_diff($english, $translated)), sprintf('%s lacks these keys of English', $file));
+        self::assertSame([], array_values(array_diff($translated, $english)), sprintf('%s has these keys English lacks', $file));
+        self::assertSame($english, $translated, sprintf('%s has the keys of English in another order', $file));
+    }
+
+    /**
+     * @test
+     *
+     * @dataProvider provideLocaleFiles
+     */
+    public function it_translates_each_message_and_keeps_the_parts_english_keeps_untranslated(string $domain, string $locale): void
+    {
+        $file = self::file($domain, $locale);
         $translated = self::messages($domain, $locale);
 
-        self::assertSame([], array_keys(array_diff_key($english, $translated)), sprintf('%s lacks these keys of English', $file));
-        self::assertSame([], array_keys(array_diff_key($translated, $english)), sprintf('%s holds these keys English lacks', $file));
-        self::assertSame(array_keys($english), array_keys($translated), sprintf('%s holds the keys of English in another order', $file));
+        foreach (self::messages($domain, 'en') as $key => $message) {
+            if (!isset($translated[$key])) {
+                continue;
+            }
 
-        foreach ($english as $key => $message) {
             self::assertNotSame('', trim($translated[$key]), sprintf('%s in %s is empty', $key, $file));
             self::assertSame(
                 self::untranslatedParts($message),
                 self::untranslatedParts($translated[$key]),
-                sprintf('%s in %s keeps the placeholders, HTML, environment variables and command names of English', $key, $file),
+                sprintf('%s in %s changes the placeholders, HTML, environment variables or command names of English', $key, $file),
             );
         }
     }
@@ -90,7 +105,7 @@ final class TranslationsTest extends TestCase
                 }
 
                 foreach (self::LOCALES as $locale) {
-                    yield sprintf('%s.%s: %s', $domain, $locale, $key) => [$domain, $locale, $key];
+                    yield sprintf('%s: %s', self::file($domain, $locale), $key) => [$domain, $locale, $key];
                 }
             }
         }
@@ -104,11 +119,12 @@ final class TranslationsTest extends TestCase
      *
      * @dataProvider providePluralMessages
      */
-    public function it_has_a_plural_form_for_every_count_english_has_one_for_and_states_the_count_where_english_does(string $domain, string $locale, string $key): void
+    public function it_has_a_plural_form_for_each_count_english_has_one_for_and_states_the_count_where_english_does(string $domain, string $locale, string $key): void
     {
+        $file = self::file($domain, $locale);
         $english = self::messages($domain, 'en')[$key];
         $translated = self::messages($domain, $locale)[$key] ?? null;
-        self::assertIsString($translated, sprintf('%s.%s.yaml lacks %s', $domain, $locale, $key));
+        self::assertIsString($translated, sprintf('%s lacks %s', $file, $key));
 
         foreach ([...range(0, 30), ...range(100, 125)] as $count) {
             $englishText = self::pluralize($english, $count, 'en');
@@ -117,11 +133,11 @@ final class TranslationsTest extends TestCase
             }
 
             $text = self::pluralize($translated, $count, $locale);
-            self::assertNotNull($text, sprintf('%s in %s.%s.yaml has no plural form for %d', $key, $domain, $locale, $count));
+            self::assertNotNull($text, sprintf('%s in %s has no plural form for %d', $key, $file, $count));
 
             $countPattern = sprintf('/(?<!\d)%d(?!\d)/', $count);
             if (1 === preg_match($countPattern, $englishText)) {
-                self::assertMatchesRegularExpression($countPattern, $text, sprintf('%s in %s.%s.yaml states the count %d', $key, $domain, $locale, $count));
+                self::assertMatchesRegularExpression($countPattern, $text, sprintf('%s in %s leaves out the count %d', $key, $file, $count));
             }
         }
     }
@@ -138,42 +154,26 @@ final class TranslationsTest extends TestCase
         return array_map(static fn (string $file): string => basename($file, '.en.yaml'), $files);
     }
 
-    /**
-     * @return array<string, string> the messages by their full key
-     */
-    private static function messages(string $domain, string $locale): array
+    private static function file(string $domain, string $locale): string
     {
-        $file = sprintf('%s/%s.%s.yaml', self::DIRECTORY, $domain, $locale);
-        self::assertFileExists($file);
-
-        $messages = Yaml::parseFile($file);
-        self::assertIsArray($messages, $file);
-
-        return self::flatten($messages);
+        return sprintf('%s.%s.yaml', $domain, $locale);
     }
 
     /**
-     * @param array<array-key, mixed> $messages
-     *
-     * @return array<string, string>
+     * @return array<string, string> the messages by their full key, in the file's order
      */
-    private static function flatten(array $messages, string $prefix = ''): array
+    private static function messages(string $domain, string $locale): array
     {
-        $flattened = [];
-        foreach ($messages as $key => $message) {
-            $key = $prefix . $key;
+        $file = self::DIRECTORY . '/' . self::file($domain, $locale);
+        self::assertFileExists($file);
 
-            if (is_array($message)) {
-                $flattened += self::flatten($message, $key . '.');
-
-                continue;
-            }
-
-            self::assertIsString($message, $key);
-            $flattened[$key] = $message;
+        $messages = [];
+        foreach ((new YamlFileLoader())->load($file, $locale, $domain)->all($domain) as $key => $message) {
+            self::assertIsString($message, (string) $key);
+            $messages[(string) $key] = $message;
         }
 
-        return $flattened;
+        return $messages;
     }
 
     /**

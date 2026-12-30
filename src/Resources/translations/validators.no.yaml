@@ -2,7 +2,7 @@ setono_sylius_shipmondo:
     checkout:
         pickup_point:
             invalid: 'Det valgte hentestedet kunne ikke leses. Velg det på nytt.'
-            missing: 'Velg et hentested, eller en annen fraktmetode.'
+            missing: 'Velg et hentested, eller et annet fraktalternativ.'
     shipping_method:
         carrier_code:
             not_blank: 'Når levering til hentested er slått på, må du velge en transportør.'

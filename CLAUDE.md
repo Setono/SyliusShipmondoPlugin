@@ -260,7 +260,6 @@ The plugin extends these Sylius entities via traits:
 - Shop UI: JavaScript for pickup point selection
 - Twig templates: `src/Resources/views/`
 - Event hooks: Injects JavaScript via Sylius UI events
-- Translations: each domain in `src/Resources/translations/` ships English, the source, and the skeleton's 15 locales, so a key is added, renamed or removed in all 16 files in the same change. `tests/Unit/Resources/TranslationsTest.php` takes the domains and keys from the English files and fails, naming the file and the key, when a locale file lacks a key, holds one English lacks or orders them differently, leaves a message empty, changes its placeholders, HTML, environment variable or command names, or has no plural form for a count English has one for. A locale with more plural forms than English (`pl`, `cs`, `ro`, `uk`) writes them as Symfony's standard rules in its own order. The unit tests' `Translations` helper loads English only
 
 ## Important Notes
 
@@ -274,6 +273,8 @@ The plugin extends these Sylius entities via traits:
 
 Unit tests live in `tests/Unit/`, functional tests in `tests/Functional/` and browser tests in `tests/Playwright/`, with a full Sylius test application in `tests/Application/`.
 The test app includes custom entity implementations in `tests/Application/Model/`.
+
+`tests/Unit/Resources/TranslationsTest.php` takes the translation domains and keys from the English files, so a key added to, renamed in or removed from English fails it until each locale file follows. A locale with more plural forms than English (`pl`, `cs`, `ro`, `uk`) writes them as Symfony's standard rules, in its own order. The `Translations` helper the other unit tests use loads English only.
 
 ## Agent skills
 

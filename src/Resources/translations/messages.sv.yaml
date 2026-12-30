@@ -22,7 +22,7 @@ setono_sylius_shipmondo:
         last_upload_next_step_unlinked: 'Inget att försöka igen: Shipmondo kan ha en försäljningsorder för beställningen, så den första uppladdningskörningen 10 minuter efter detta letar efter den, länkar beställningen till den om den hittar en, och laddar bara upp beställningen igen om Shipmondo inte har någon.'
         map_payment_methods: 'Koppla betalningsmetoder'
         map_payment_methods_empty_information: 'Det finns inga konfigurerade betalningsgatewayer i Shipmondo. Gå till <a href="https://app.shipmondo.com/main/app/#/setting/integration/payment-gateway" target="_blank">Shipmondo</a> och skapa din första betalningsgateway.'
-        map_payment_methods_information: 'Koppla dina betalningsmetoder till betalningsgatewayerna i Shipmondo. På så sätt kan du debitera betalningen i Shipmondo när du levererar beställningen. Om det inte finns någon motsvarande betalningsgateway i Shipmondo, lämna fältet tomt.'
+        map_payment_methods_information: 'Koppla dina betalningsmetoder till betalningsgatewayerna i Shipmondo. På så sätt kan du debitera betalningen i Shipmondo när du hanterar beställningen. Om det inte finns någon motsvarande betalningsgateway i Shipmondo, lämna fältet tomt.'
         map_shipping_methods: 'Koppla leveransmetoder'
         map_shipping_methods_empty_information: 'Det finns inga fraktmallar i Shipmondo. Gå till <a href="https://app.shipmondo.com/" target="_blank">Shipmondo</a> och skapa din första fraktmall.'
         map_shipping_methods_information: 'Koppla dina leveransmetoder till fraktmallarna i Shipmondo. På så sätt får försändelser i Shipmondo en fraktmall automatiskt. Om det inte finns någon relevant fraktmall i Shipmondo, lämna fältet tomt.'

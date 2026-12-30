@@ -14,7 +14,7 @@ setono_sylius_shipmondo:
         unread_success: 'Shipmondo hat das Angefragte ausgeführt, aber seine Antwort wurde abgeschnitten oder konnte nicht gelesen werden: %error%'
 
     ui:
-        cancelled: 'Storniert'
+        cancelled: 'Abgebrochen'
         failed: 'Fehlgeschlagen'
         last_upload: 'Letzte Übertragung'
         last_upload_next_step_failed: 'Beheben Sie, was die Übertragung fehlschlagen ließ, und versuchen Sie die Übertragung dann erneut.'

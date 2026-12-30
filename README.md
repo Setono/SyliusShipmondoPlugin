@@ -324,7 +324,7 @@ its key in your app's translations, which win over the plugin's, for example:
 # translations/messages.da.yaml
 setono_sylius_shipmondo:
     ui:
-        pickup_point_delivery: Levering til pakkeshop
+        try_again: Forsøg igen
 ```
 
 ## Development

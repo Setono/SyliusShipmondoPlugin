@@ -14,7 +14,7 @@ setono_sylius_shipmondo:
         unread_success: 'Shipmondo teki pyydetyn, mutta sen vastaus katkesi tai sitä ei voitu lukea: %error%'
 
     ui:
-        cancelled: 'Peruttu'
+        cancelled: 'Peruutettu'
         failed: 'Epäonnistunut'
         last_upload: 'Viimeisin siirto'
         last_upload_next_step_failed: 'Korjaa se, mikä sai siirron epäonnistumaan, ja yritä siirtoa sitten uudelleen.'
