@@ -48,9 +48,6 @@ final class PickupPointTest extends FunctionalTestCase
     }
 
     /**
-     * The headings are translation keys, so a shop can translate them: a key without an English translation would show
-     * the key itself
-     *
      * @test
      */
     public function it_shows_each_pickup_point_under_the_headings_delivery_address_and_opening_hours(): void
@@ -61,13 +58,30 @@ final class PickupPointTest extends FunctionalTestCase
         $this->browser->request('GET', self::ENDPOINT, ['shippingMethod' => ShopFixtures::SHIPPING_METHOD_CODE]);
 
         self::assertResponseIsSuccessful();
-        $headings = (new Crawler($this->json()['html']))->filter('.ui.grid')->each(
-            static fn (Crawler $pickupPoint): array => $pickupPoint->filter('h4')->each(static fn (Crawler $heading): string => $heading->text()),
-        );
         self::assertSame([
             ['Delivery address', 'Opening hours'],
             ['Delivery address', 'Opening hours'],
-        ], $headings);
+        ], $this->pickupPointHeadings());
+    }
+
+    /**
+     * With the test application's translations/messages.da_DK.yaml
+     *
+     * @test
+     */
+    public function a_shop_translates_the_headings_of_the_pickup_points_in_its_own_translations(): void
+    {
+        $this->fixtures->addLocale('da_DK');
+        $this->cartOfLoggedInCustomer();
+        $this->respondWithPickupPoints();
+
+        $this->browser->request('GET', '/da_DK/ajax/get-pickup-points', ['shippingMethod' => ShopFixtures::SHIPPING_METHOD_CODE]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            ['Udleveringssted', 'Åbent'],
+            ['Udleveringssted', 'Åbent'],
+        ], $this->pickupPointHeadings());
     }
 
     /**
@@ -387,6 +401,18 @@ final class PickupPointTest extends FunctionalTestCase
         $json = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
 
         return $json;
+    }
+
+    /**
+     * The headings of each pickup point in the HTML the endpoint returned
+     *
+     * @return list<list<string>>
+     */
+    private function pickupPointHeadings(): array
+    {
+        return (new Crawler($this->json()['html']))->filter('.ui.grid')->each(
+            static fn (Crawler $pickupPoint): array => $pickupPoint->filter('h4')->each(static fn (Crawler $heading): string => $heading->text()),
+        );
     }
 
     /**
