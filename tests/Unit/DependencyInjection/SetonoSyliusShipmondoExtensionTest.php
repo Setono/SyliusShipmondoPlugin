@@ -6,11 +6,16 @@ namespace Tests\Setono\SyliusShipmondoPlugin\Unit\DependencyInjection;
 
 use Matthias\SymfonyDependencyInjectionTest\PhpUnit\AbstractExtensionTestCase;
 use Setono\Shipmondo\Client\Client;
+use Setono\Shipmondo\Webhook\WebhookParser as SdkWebhookParser;
 use Setono\SyliusShipmondoPlugin\Canceller\OrderCanceller;
 use Setono\SyliusShipmondoPlugin\Canceller\OrderCancellerInterface;
+use Setono\SyliusShipmondoPlugin\Command\RegisterWebhooksCommand;
+use Setono\SyliusShipmondoPlugin\Controller\Admin\ShipmondoController;
+use Setono\SyliusShipmondoPlugin\Controller\DebugWebhookController;
 use Setono\SyliusShipmondoPlugin\Controller\Shop\GetPickupPointsAction;
 use Setono\SyliusShipmondoPlugin\DataMapper\CompositeSalesOrderDataMapper;
 use Setono\SyliusShipmondoPlugin\DataMapper\SalesOrderDataMapperInterface;
+use Setono\SyliusShipmondoPlugin\DependencyInjection\Compiler\RegisterOrderWebhookHandlersPass;
 use Setono\SyliusShipmondoPlugin\DependencyInjection\SetonoSyliusShipmondoExtension;
 use Setono\SyliusShipmondoPlugin\Doctrine\Type\PickupPointType;
 use Setono\SyliusShipmondoPlugin\Doctrine\Type\RecordedShipmondoFailureType;
@@ -35,14 +40,21 @@ use Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrarInterface;
 use Setono\SyliusShipmondoPlugin\Uploader\OrderUploader;
 use Setono\SyliusShipmondoPlugin\Uploader\OrderUploaderInterface;
 use Setono\SyliusShipmondoPlugin\Webhook\Handler\OrderWebhookHandlerInterface;
+use Setono\SyliusShipmondoPlugin\Webhook\Handler\OrderWebhookHandlers;
+use Setono\SyliusShipmondoPlugin\Webhook\Handler\SalesOrderDeletedHandler;
+use Setono\SyliusShipmondoPlugin\Webhook\Handler\SalesOrderPaymentHandler;
+use Setono\SyliusShipmondoPlugin\Webhook\Handler\SalesOrderShippedHandler;
 use Setono\SyliusShipmondoPlugin\Webhook\OrderResolver;
 use Setono\SyliusShipmondoPlugin\Webhook\OrderResolverInterface;
+use Setono\SyliusShipmondoPlugin\Webhook\WebhookConsumer;
 use Setono\SyliusShipmondoPlugin\Webhook\WebhookParser;
 use Setono\SyliusShipmondoPlugin\Workflow\OrderWorkflow;
 use Sylius\Component\Core\Checker\OrderShippingMethodSelectionRequirementChecker;
+use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\DecoratorServicePass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveClassPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Reference;
 use Tests\Setono\SyliusShipmondoPlugin\Unit\ScriptedHttpClient;
@@ -52,6 +64,18 @@ use Tests\Setono\SyliusShipmondoPlugin\Unit\ScriptedHttpClient;
  */
 final class SetonoSyliusShipmondoExtensionTest extends AbstractExtensionTestCase
 {
+    /**
+     * What receives the webhooks or registers them, and the debug webhook page
+     */
+    private const WEBHOOK_SERVICES = [
+        SdkWebhookParser::class,
+        WebhookParser::class,
+        WebhookConsumer::class,
+        WebhookRegistrar::class,
+        RegisterWebhooksCommand::class,
+        DebugWebhookController::class,
+    ];
+
     protected function getContainerExtensions(): array
     {
         return [
@@ -178,6 +202,101 @@ final class SetonoSyliusShipmondoExtensionTest extends AbstractExtensionTestCase
             $this->assertContainerBuilderHasAlias($interface, $implementation);
             self::assertFalse($this->container->getAlias($interface)->isPublic(), sprintf('"%s" is private', $interface));
         }
+    }
+
+    /**
+     * @test
+     *
+     * @dataProvider webhooksEnabledConfigs
+     *
+     * @param array<string, mixed> $config
+     */
+    public function it_registers_the_webhooks_unless_they_are_disabled(array $config): void
+    {
+        $this->load($config);
+
+        // the parameter assertion compares loosely
+        self::assertTrue($this->container->getParameter('setono_sylius_shipmondo.webhooks.enabled'));
+        $this->assertContainerBuilderHasParameter('setono_sylius_shipmondo.webhooks.key', '%env(SHIPMONDO_WEBHOOKS_KEY)%');
+        $this->assertContainerBuilderHasParameter('setono_sylius_shipmondo.webhooks.name_prefix', 'Setono Sylius Shipmondo Plugin');
+        foreach (self::WEBHOOK_SERVICES as $id) {
+            $this->assertContainerBuilderHasService($id);
+        }
+        $this->assertContainerBuilderHasAlias(WebhookRegistrarInterface::class, WebhookRegistrar::class);
+        $this->assertContainerBuilderHasServiceDefinitionWithArgument(ShipmondoController::class, 1, new Reference(WebhookRegistrarInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function webhooksEnabledConfigs(): iterable
+    {
+        yield 'no webhooks configuration' => [[]];
+        yield 'webhooks: true' => [['webhooks' => true]];
+        yield 'webhooks: ~' => [['webhooks' => null]];
+        yield 'webhooks.enabled: true' => [['webhooks' => ['enabled' => true]]];
+    }
+
+    /**
+     * A shop without Shipmondo Pro receives no webhooks and can't register any, so it needs no webhooks key either
+     *
+     * @test
+     *
+     * @dataProvider webhooksDisabledConfigs
+     *
+     * @param array<string, mixed> $config
+     */
+    public function it_registers_nothing_that_receives_or_registers_webhooks_when_they_are_disabled(array $config): void
+    {
+        $this->load($config);
+
+        self::assertFalse($this->container->getParameter('setono_sylius_shipmondo.webhooks.enabled'));
+        self::assertFalse($this->container->hasParameter('setono_sylius_shipmondo.webhooks.key'));
+        self::assertFalse($this->container->hasParameter('setono_sylius_shipmondo.webhooks.name_prefix'));
+        foreach (self::WEBHOOK_SERVICES as $id) {
+            self::assertFalse($this->container->has($id), sprintf('"%s" is registered', $id));
+        }
+        self::assertFalse($this->container->has(WebhookRegistrarInterface::class));
+        // the admin Shipmondo page still is, without the registrar
+        $this->assertContainerBuilderHasServiceDefinitionWithArgument(ShipmondoController::class, 1, new Reference(WebhookRegistrarInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE));
+    }
+
+    /**
+     * A catch-up run hands the webhook handlers the sales orders it reads, and a shop without webhooks is the one that
+     * needs it. Nothing else uses them yet while the webhooks are disabled, so a compiled container drops them, and
+     * this checks what the extension and the plugin's compiler pass register
+     *
+     * @test
+     *
+     * @dataProvider webhooksDisabledConfigs
+     *
+     * @param array<string, mixed> $config
+     */
+    public function it_keeps_the_webhook_handlers_when_the_webhooks_are_disabled(array $config): void
+    {
+        $this->load($config);
+
+        (new ResolveClassPass())->process($this->container);
+        (new RegisterOrderWebhookHandlersPass())->process($this->container);
+
+        $this->assertContainerBuilderHasAlias(OrderResolverInterface::class, OrderResolver::class);
+        self::assertTrue($this->container->getAutoconfiguredInstanceof()[OrderWebhookHandlerInterface::class]->hasTag('setono_sylius_shipmondo.order_webhook_handler'));
+        $this->assertContainerBuilderHasServiceDefinitionWithArgument(OrderWebhookHandlers::class, 0, [
+            'create_shipment' => new IteratorArgument([new Reference(SalesOrderShippedHandler::class)]),
+            'status_update' => new IteratorArgument([new Reference(SalesOrderShippedHandler::class)]),
+            'delete' => new IteratorArgument([new Reference(SalesOrderDeletedHandler::class)]),
+            'payment_captured' => new IteratorArgument([new Reference(SalesOrderPaymentHandler::class)]),
+            'payment_voided' => new IteratorArgument([new Reference(SalesOrderPaymentHandler::class)]),
+        ]);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function webhooksDisabledConfigs(): iterable
+    {
+        yield 'webhooks: false' => [['webhooks' => false]];
+        yield 'webhooks.enabled: false' => [['webhooks' => ['enabled' => false]]];
     }
 
     /**
@@ -324,6 +443,44 @@ final class SetonoSyliusShipmondoExtensionTest extends AbstractExtensionTestCase
                 'sylius.shop.layout.javascripts' => $javascripts('@SetonoSyliusShipmondoPlugin/shop/_javascripts.html.twig'),
             ],
         ]], $this->container->getExtensionConfig('sylius_ui'));
+    }
+
+    /**
+     * Symfony's webhook controller then answers 404 at /webhook/shipmondo, as for any type it has no parser for
+     *
+     * @test
+     *
+     * @dataProvider webhooksDisabledConfigs
+     *
+     * @param array<string, mixed> $config
+     */
+    public function it_prepends_no_webhook_routing_when_the_webhooks_are_disabled(array $config): void
+    {
+        $this->container->loadFromExtension('setono_sylius_shipmondo', $config);
+
+        (new SetonoSyliusShipmondoExtension())->prepend($this->container);
+
+        $framework = $this->container->getExtensionConfig('framework');
+        self::assertCount(1, $framework);
+        self::assertIsArray($framework[0]);
+        self::assertSame(['messenger', 'workflows', 'http_client'], array_keys($framework[0]));
+    }
+
+    /**
+     * e.g. a shop that disables the webhooks in config/packages and enables them again in one environment's folder
+     *
+     * @test
+     */
+    public function the_webhook_routing_follows_the_merged_configuration(): void
+    {
+        $this->container->loadFromExtension('setono_sylius_shipmondo', ['webhooks' => false]);
+        $this->container->loadFromExtension('setono_sylius_shipmondo', ['webhooks' => ['enabled' => true]]);
+
+        (new SetonoSyliusShipmondoExtension())->prepend($this->container);
+
+        $framework = $this->container->getExtensionConfig('framework');
+        self::assertIsArray($framework[0]);
+        self::assertSame(['messenger', 'webhook', 'workflows', 'http_client'], array_keys($framework[0]));
     }
 
     /**

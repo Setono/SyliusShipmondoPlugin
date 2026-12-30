@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<container xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://symfony.com/schema/dic/services"
+           xsi:schemaLocation="http://symfony.com/schema/dic/services http://symfony.com/schema/dic/services/services-1.0.xsd">
+    <services>
+        <service id="Setono\Shipmondo\Webhook\WebhookParser"/>
+
+        <service id="Setono\SyliusShipmondoPlugin\Webhook\WebhookParser">
+            <argument type="service" id="Setono\Shipmondo\Webhook\WebhookParser"/>
+            <argument>%setono_sylius_shipmondo.webhooks.key%</argument>
+        </service>
+
+        <service id="Setono\SyliusShipmondoPlugin\Webhook\WebhookConsumer">
+            <argument type="service" id="Setono\SyliusShipmondoPlugin\Webhook\OrderResolverInterface"/>
+            <argument type="service" id="Setono\SyliusShipmondoPlugin\Webhook\Handler\OrderWebhookHandlers"/>
+            <argument type="service" id="logger"/>
+            <argument type="service" id="doctrine"/>
+
+            <tag name="remote_event.consumer" consumer="shipmondo"/>
+        </service>
+
+        <service id="Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrar">
+            <argument type="service" id="Setono\Shipmondo\Client\Client"/>
+            <argument type="service" id="router"/>
+            <argument type="service" id="Setono\SyliusShipmondoPlugin\Webhook\Handler\OrderWebhookHandlers"/>
+            <argument type="service" id="setono_sylius_shipmondo.repository.registered_webhooks"/>
+            <argument type="service" id="setono_sylius_shipmondo.factory.registered_webhooks"/>
+            <argument>%setono_sylius_shipmondo.webhooks.key%</argument>
+            <argument>%setono_sylius_shipmondo.webhooks.name_prefix%</argument>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrarInterface"
+                 alias="Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrar"/>
+
+        <service id="Setono\SyliusShipmondoPlugin\Command\RegisterWebhooksCommand">
+            <argument type="service" id="Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrarInterface"/>
+            <argument type="service" id="sylius.repository.channel"/>
+            <argument type="service" id="router"/>
+            <argument type="service" id="translator"/>
+            <argument type="service" id="logger"/>
+
+            <tag name="console.command"/>
+        </service>
+
+        <service id="Setono\SyliusShipmondoPlugin\Controller\DebugWebhookController" public="true">
+            <argument type="service" id="twig"/>
+            <argument>%kernel.environment%</argument>
+            <argument>%setono_sylius_shipmondo.webhooks.key%</argument>
+        </service>
+    </services>
+</container>

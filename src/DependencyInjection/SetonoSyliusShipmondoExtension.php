@@ -42,10 +42,11 @@ final class SetonoSyliusShipmondoExtension extends AbstractResourceExtension imp
     public function load(array $configs, ContainerBuilder $container): void
     {
         /**
-         * @var array{order_id_prefix: string, api: array{username: string, key: string, sandbox: bool|string}, webhooks: array{key: string, name_prefix: string}, resources: array<string, mixed>} $config
+         * @var array{order_id_prefix: string, api: array{username: string, key: string, sandbox: bool|string}, webhooks: array{enabled: bool, key: string, name_prefix: string}, resources: array<string, mixed>} $config
          */
         $config = $this->processConfiguration($this->getConfiguration([], $container), $configs);
         $loader = new XmlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
+        $webhooksEnabled = $this->isConfigEnabled($container, $config['webhooks']);
 
         $container
             ->registerForAutoconfiguration(SalesOrderDataMapperInterface::class)
@@ -65,8 +66,8 @@ final class SetonoSyliusShipmondoExtension extends AbstractResourceExtension imp
         $container->setParameter('setono_sylius_shipmondo.api.username', $config['api']['username']);
         $container->setParameter('setono_sylius_shipmondo.api.key', $config['api']['key']);
         $container->setParameter('setono_sylius_shipmondo.api.sandbox', $config['api']['sandbox']);
-        $container->setParameter('setono_sylius_shipmondo.webhooks.key', $config['webhooks']['key']);
-        $container->setParameter('setono_sylius_shipmondo.webhooks.name_prefix', $config['webhooks']['name_prefix']);
+        // the plugin's webhook routes match only while it is true, since their controllers are left out otherwise
+        $container->setParameter('setono_sylius_shipmondo.webhooks.enabled', $webhooksEnabled);
         $container->setParameter('setono_sylius_shipmondo.order_id_prefix', $config['order_id_prefix']);
 
         $this->registerResources(
@@ -77,10 +78,23 @@ final class SetonoSyliusShipmondoExtension extends AbstractResourceExtension imp
         );
 
         $loader->load('services.xml');
+
+        // services.xml loads the webhook handlers whatever the switch says: a shop without webhooks catches up through
+        // them (docs/adr/0006-a-shop-without-webhooks-reads-its-sales-orders.md)
+        if ($webhooksEnabled) {
+            $container->setParameter('setono_sylius_shipmondo.webhooks.key', $config['webhooks']['key']);
+            $container->setParameter('setono_sylius_shipmondo.webhooks.name_prefix', $config['webhooks']['name_prefix']);
+
+            $loader->load('services/conditional/webhooks.xml');
+        }
     }
 
     public function prepend(ContainerBuilder $container): void
     {
+        /** @var array{webhooks: array{enabled: bool}} $config */
+        $config = $this->processConfiguration($this->getConfiguration([], $container), $container->getExtensionConfig($this->getAlias()));
+        $webhooksEnabled = $this->isConfigEnabled($container, $config['webhooks']);
+
         $container->prependExtensionConfig('framework', [
             'messenger' => [
                 'buses' => [
@@ -93,13 +107,16 @@ final class SetonoSyliusShipmondoExtension extends AbstractResourceExtension imp
                     ],
                 ],
             ],
-            'webhook' => [
-                'routing' => [
-                    'shipmondo' => [
-                        'service' => WebhookParser::class,
+            // without it, Symfony's webhook controller answers 404 to /webhook/shipmondo
+            ...($webhooksEnabled ? [
+                'webhook' => [
+                    'routing' => [
+                        'shipmondo' => [
+                            'service' => WebhookParser::class,
+                        ],
                     ],
                 ],
-            ],
+            ] : []),
             'workflows' => OrderWorkflow::getConfig(),
             // A shop changes a limit in its own framework config, naming only what it changes: the rest stays.
             // retry_failed stays off: the plugin retries on its own terms, and Symfony's retry repeats even a POST,

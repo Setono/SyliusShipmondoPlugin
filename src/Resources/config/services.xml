@@ -14,11 +14,9 @@
         <import resource="services/linker.xml"/>
         <import resource="services/message.xml"/>
         <import resource="services/provider.xml"/>
-        <import resource="services/registrar.xml"/>
         <import resource="services/twig.xml"/>
         <import resource="services/uploader.xml"/>
         <import resource="services/validator.xml"/>
-        <import resource="services/webhook.xml"/>
         <import resource="services/webhook_handler.xml"/>
         <import resource="services/workflow.xml"/>
     </imports>
