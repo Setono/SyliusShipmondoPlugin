@@ -8,7 +8,7 @@
                     <input type="radio" name="%fieldName%" value="{{ pickupPoint|json_encode|e('html_attr') }}"{{ loop.index0 == 0 ? ' checked' : '' }}>
                 </div>
                 <div class="eight wide column">
-                    <h4>Delivery address</h4>
+                    <h4>{{ 'setono_sylius_shipmondo.ui.delivery_address'|trans }}</h4>
                     <div style="font-size: 12px">
                         {{ pickupPoint.name }}<br>
                         {{ pickupPoint.address }}<br>
@@ -16,7 +16,7 @@
                     </div>
                 </div>
                 <div class="seven wide column" style="text-align: right">
-                    <h4>Opening hours</h4>
+                    <h4>{{ 'setono_sylius_shipmondo.ui.opening_hours'|trans }}</h4>
                     <div style="font-size: 12px">
                         {% for openingHour in pickupPoint.openingHours %}
                             <div>{{ openingHour }}</div>

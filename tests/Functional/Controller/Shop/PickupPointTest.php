@@ -48,6 +48,29 @@ final class PickupPointTest extends FunctionalTestCase
     }
 
     /**
+     * The headings are translation keys, so a shop can translate them: a key without an English translation would show
+     * the key itself
+     *
+     * @test
+     */
+    public function it_shows_each_pickup_point_under_the_headings_delivery_address_and_opening_hours(): void
+    {
+        $this->cartOfLoggedInCustomer();
+        $this->respondWithPickupPoints();
+
+        $this->browser->request('GET', self::ENDPOINT, ['shippingMethod' => ShopFixtures::SHIPPING_METHOD_CODE]);
+
+        self::assertResponseIsSuccessful();
+        $headings = (new Crawler($this->json()['html']))->filter('.ui.grid')->each(
+            static fn (Crawler $pickupPoint): array => $pickupPoint->filter('h4')->each(static fn (Crawler $heading): string => $heading->text()),
+        );
+        self::assertSame([
+            ['Delivery address', 'Opening hours'],
+            ['Delivery address', 'Opening hours'],
+        ], $headings);
+    }
+
+    /**
      * @test
      */
     public function it_lists_the_pickup_point_the_customer_already_chose_first(): void

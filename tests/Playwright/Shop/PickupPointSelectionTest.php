@@ -57,6 +57,7 @@ final class PickupPointSelectionTest extends ShopTestCase
 
         foreach (self::pickupPoints() as $pickupPoint) {
             $option = $this->pickupPointOption($pickupPoint['name']);
+            expect($option->locator('h4'))->toHaveText(['Delivery address', 'Opening hours']);
             expect($option)->toContainText($pickupPoint['address']);
             expect($option)->toContainText(sprintf('%s %s', $pickupPoint['zipcode'], $pickupPoint['city']));
             foreach ($pickupPoint['opening_hours'] as $openingHours) {
