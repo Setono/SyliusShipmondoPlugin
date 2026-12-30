@@ -219,6 +219,12 @@ class Shipment extends BaseShipment implements ShipmondoShipmentInterface
 }
 ```
 
+A pickup point fits only the shipping method it was chosen for, so the trait's `setMethod()` drops it whenever the
+shipment's shipping method changes, also when Sylius changes it outside the shipping step. If your `Shipment` defines
+its own `setMethod()`, that one wins over the trait's: import the trait's under another name
+(`use ShipmondoShipmentTrait { setMethod as private setMethodAndDropTheShipmondoPickupPoint; }`) and call it from
+yours.
+
 ### Update your database:
 
 ```bash

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<constraint-mapping xmlns="http://symfony.com/schema/dic/constraint-mapping" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://symfony.com/schema/dic/constraint-mapping http://symfony.com/schema/dic/services/constraint-mapping-1.0.xsd">
+    <!-- Sylius's class, as for its own complete step constraints, so the shop's order class inherits it -->
+    <class name="Sylius\Component\Core\Model\Order">
+        <constraint name="Setono\SyliusShipmondoPlugin\Validator\Constraints\PickupPointChosen">
+            <option name="groups">
+                <value>sylius_checkout_complete</value>
+            </option>
+        </constraint>
+    </class>
+</constraint-mapping>

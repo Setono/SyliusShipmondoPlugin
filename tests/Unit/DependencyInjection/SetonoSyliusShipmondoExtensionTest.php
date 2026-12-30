@@ -37,6 +37,7 @@ use Setono\SyliusShipmondoPlugin\Webhook\OrderResolver;
 use Setono\SyliusShipmondoPlugin\Webhook\OrderResolverInterface;
 use Setono\SyliusShipmondoPlugin\Webhook\WebhookParser;
 use Setono\SyliusShipmondoPlugin\Workflow\OrderWorkflow;
+use Sylius\Component\Core\Checker\OrderShippingMethodSelectionRequirementChecker;
 use Symfony\Component\DependencyInjection\Compiler\DecoratorServicePass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveClassPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -211,6 +212,8 @@ final class SetonoSyliusShipmondoExtensionTest extends AbstractExtensionTestCase
         $this->setParameter('setono_sylius_shipmondo.api.username', 'username');
         $this->setParameter('setono_sylius_shipmondo.api.key', 'key');
         $this->setParameter('setono_sylius_shipmondo.api.sandbox', true);
+        // and the Sylius service the plugin decorates, which Sylius gives an application
+        $this->registerService('sylius.checker.order_shipping_method_selection_requirement', OrderShippingMethodSelectionRequirementChecker::class);
 
         $this->registerService(ClientDecoratorSpy::class, ClientDecoratorSpy::class)
             ->setDecoratedService(Client::class)

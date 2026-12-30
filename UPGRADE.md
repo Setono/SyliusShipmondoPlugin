@@ -26,8 +26,9 @@ For most installations the required changes are:
 - run a database migration, which adds a comment to the shipment's pickup point column (section 8), a column for
   when the order's Shipmondo state last changed (section 25), one for the Shipmondo failure that put the order in
   its Shipmondo state (section 26), and replaces the registered webhooks' version with their endpoint (section 30)
-- note that a shipping method with pickup point delivery now needs a pickup point in checkout, and don't let a
-  channel skip the shipping step when its only shipping method has pickup point delivery (section 8)
+- note that a shipping method with pickup point delivery now needs a pickup point in checkout, also when Sylius
+  changes the shipping method after the shipping step, and if your shipment entity defines its own `setMethod()`,
+  drop the pickup point there too (section 8)
 - if a template of yours shows a shipment's pickup point, e.g. an order email or the customer's order page in the shop,
   read its fields with dot syntax, not brackets: the shipment now holds the pickup point as an object (section 8)
 - if you monitor `setono:sylius-shipmondo:register-webhooks`, note that it now fails when Shipmondo does (section 9)
@@ -480,9 +481,41 @@ shipment's errors. Their translation keys are `setono_sylius_shipmondo.checkout.
 point delivery can't leave the checkout without a pickup point: while Shipmondo's pickup point search fails, the
 customer has to choose another shipping method.
 
-**Known gap:** a channel that skips the shipping step when only one shipping method is available never shows the
-pickup point picker. If that shipping method has pickup point delivery, its orders are uploaded without a service point.
-Don't combine the two.
+A shipment's shipping method can also change after the shipping step: whenever the cart changes, Sylius gives a
+shipment the default shipping method once its own is no longer available, e.g. because an admin disabled it or a
+shipping method rule no longer matches the cart. Nothing takes the customer back to the shipping step then. So:
+
+- a shipment drops its pickup point whenever its shipping method changes, whatever the new shipping method, also one
+  with pickup point delivery and the same carrier. Setting the same shipping method again keeps the pickup point
+- the complete step refuses an order whose shipment has a shipping method with pickup point delivery and no pickup
+  point. It shows "The "GLS pickup point" shipping method delivers to a pickup point. Please go back to the shipping
+  step and choose one." at the top of the page, and the order stays a cart. The translation key is
+  `setono_sylius_shipmondo.checkout.pickup_point.not_chosen` in the `validators` domain, with the shipping method's
+  name as `%shippingMethodName%`
+- the checkout doesn't skip the shipping step while a shipment has a shipping method with pickup point delivery and no
+  pickup point. A channel that skips the shipping step when only one shipping method is available now shows the
+  pickup point picker when that shipping method has pickup point delivery
+
+Orders placed before the upgrade are uploaded with the pickup point they have.
+
+**If your shipment entity defines its own `setMethod()`:** a class's own method wins over the trait's, so the
+shipment keeps its pickup point when its shipping method changes. Call the trait's method from yours, which drops the
+pickup point when the shipping method changes and then calls the parent's:
+
+```php
+class Shipment extends BaseShipment implements ShipmondoShipmentInterface
+{
+    use ShipmondoShipmentTrait {
+        setMethod as private setMethodAndDropTheShipmondoPickupPoint;
+    }
+
+    public function setMethod(?ShippingMethodInterface $method): void
+    {
+        // your own code
+        $this->setMethodAndDropTheShipmondoPickupPoint($method);
+    }
+}
+```
 
 Also fixed:
 
@@ -529,7 +562,7 @@ Only if you extend or call the code involved:
 | `Model\ShipmentInterface::getShipmondoPickupPoint(): ?array` | `getShipmondoPickupPoint(): ?Setono\Shipmondo\Response\PickupPoint\PickupPoint`. It is an object, so a template reads its fields with dot syntax, e.g. `shipment.shipmondoPickupPoint.name`: brackets, as in `shipment.shipmondoPickupPoint['name']`, no longer work. The zip code is `zipCode` (section 29) |
 | `Form\Extension\ShipmentTypeExtension::__construct()` | `__construct(Symfony\Contracts\Translation\TranslatorInterface $translator)`. Its `shipmondoPickupPoint` field is no longer mapped: the extension sets the shipment's pickup point once the shipping method is known |
 
-New: `Doctrine\Type\PickupPointType`, `Parser\PickupPointParser`, and the `ShipmentTypeExtension::ERROR_MISSING_PICKUP_POINT` and `ERROR_INVALID_PICKUP_POINT` constants (the translation keys of the errors). The SDK's `PickupPoint::fromArray()` rebuilds a pickup point from its JSON, and
+New: `Doctrine\Type\PickupPointType`, `Parser\PickupPointParser`, and the `ShipmentTypeExtension::ERROR_MISSING_PICKUP_POINT` and `ERROR_INVALID_PICKUP_POINT` constants (the translation keys of the errors), `ShipmentTrait::setMethod()`, the constraint `Validator\Constraints\PickupPointChosen` (on `Sylius\Component\Core\Model\Order`, in the `sylius_checkout_complete` group) and `Checker\PickupPointShippingMethodSelectionRequirementChecker`, which decorates `sylius.checker.order_shipping_method_selection_requirement`. The SDK's `PickupPoint::fromArray()` rebuilds a pickup point from its JSON, and
 `ServicePoint::fromPickupPoint()` turns it into a sales order's service point; both need `setono/shipmondo-php-sdk`
 2.0.0-beta.2 or later.
 

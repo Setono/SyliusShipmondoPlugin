@@ -43,6 +43,10 @@ final class ShipmentTypeExtensionTest extends TypeTestCase
     /** @var ObjectProphecy<ShippingMethodsResolverInterface> */
     private ObjectProphecy $shippingMethodsResolver;
 
+    private ShippingMethodInterface $pickupPointMethod;
+
+    private ShippingMethodInterface $regularMethod;
+
     /**
      * @test
      */
@@ -66,6 +70,7 @@ final class ShipmentTypeExtensionTest extends TypeTestCase
     public function it_shows_an_error_at_the_top_of_the_shipping_step_when_it_cannot_read_the_pickup_point(string $pickupPoint): void
     {
         $shipment = new Shipment();
+        $shipment->setMethod($this->pickupPointMethod);
         $shipment->setShipmondoPickupPoint(PickupPoints::create());
 
         $form = $this->submit($shipment, self::PICKUP_POINT_METHOD, $pickupPoint);
@@ -124,6 +129,25 @@ final class ShipmentTypeExtensionTest extends TypeTestCase
     }
 
     /**
+     * A shipment that got its pickup point before the shipment dropped it on a change of shipping method, e.g. when Sylius
+     * set the default shipping method
+     *
+     * @test
+     */
+    public function it_drops_the_pickup_point_when_the_shipping_method_without_pickup_point_delivery_is_chosen_again(): void
+    {
+        $shipment = new Shipment();
+        $shipment->setMethod($this->regularMethod);
+        $shipment->setShipmondoPickupPoint(PickupPoints::create());
+
+        $form = $this->submit($shipment, self::REGULAR_METHOD, null);
+
+        self::assertTrue($form->isValid());
+        self::assertSame($this->regularMethod, $shipment->getMethod());
+        self::assertNull($shipment->getShipmondoPickupPoint());
+    }
+
+    /**
      * @test
      */
     public function it_drops_the_pickup_point_of_a_shipping_method_without_the_plugins_pickup_point_delivery_setting(): void
@@ -161,7 +185,7 @@ final class ShipmentTypeExtensionTest extends TypeTestCase
     public function it_leaves_the_pickup_point_alone_when_the_shipping_method_cannot_be_read(): void
     {
         $shipment = new Shipment();
-        $shipment->setMethod(self::shippingMethod(self::PICKUP_POINT_METHOD, true));
+        $shipment->setMethod($this->pickupPointMethod);
         $shipment->setShipmondoPickupPoint(PickupPoints::create());
 
         $form = $this->submit($shipment, 'unknown', null);
@@ -196,12 +220,11 @@ final class ShipmentTypeExtensionTest extends TypeTestCase
 
     protected function setUp(): void
     {
+        $this->pickupPointMethod = self::shippingMethod(self::PICKUP_POINT_METHOD, true);
+        $this->regularMethod = self::shippingMethod(self::REGULAR_METHOD, false);
         $this->shippingMethodsResolver = $this->prophesize(ShippingMethodsResolverInterface::class);
         $this->shippingMethodsResolver->supports(Argument::any())->willReturn(true);
-        $this->shippingMethodsResolver->getSupportedMethods(Argument::any())->willReturn([
-            self::shippingMethod(self::PICKUP_POINT_METHOD, true),
-            self::shippingMethod(self::REGULAR_METHOD, false),
-        ]);
+        $this->shippingMethodsResolver->getSupportedMethods(Argument::any())->willReturn([$this->pickupPointMethod, $this->regularMethod]);
 
         parent::setUp();
     }
