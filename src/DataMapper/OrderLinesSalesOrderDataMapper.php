@@ -28,8 +28,9 @@ final readonly class OrderLinesSalesOrderDataMapper implements SalesOrderDataMap
             $unitPrice = AmountWithVat::fromAmountIncludingVat($orderItemUnit->getTotal(), $orderItemUnit->getTaxTotal());
 
             $itemName = (string) $orderItem->getProductName();
-            if ($orderItem->getVariantName() !== null) {
-                $itemName .= sprintf(' (%s)', $orderItem->getVariantName());
+            $variantName = $orderItem->getVariantName();
+            if (null !== $variantName && '' !== trim($variantName)) {
+                $itemName .= sprintf(' (%s)', $variantName);
             }
 
             $orderLine = new OrderLine(
