@@ -153,6 +153,41 @@ final class OrderLinesSalesOrderDataMapperTest extends TestCase
 
     /**
      * @test
+     * @dataProvider variantNames
+     */
+    public function it_only_appends_a_non_blank_variant_name(?string $name, string $expected): void
+    {
+        $variant = new ProductVariant();
+        $variant->setCurrentLocale('en_US');
+        $variant->setFallbackLocale('en_US');
+        $variant->setName($name);
+
+        $item = self::getOrderItem(100, 20, false);
+        $item->setVariant($variant);
+        $item->setVariantName(null);
+
+        $order = self::getOrder();
+        $order->addItem($item);
+
+        $salesOrder = new SalesOrderRequest();
+        (new OrderLinesSalesOrderDataMapper($this->prophesize(EventDispatcherInterface::class)->reveal()))->map($order, $salesOrder);
+
+        self::assertSame($expected, $salesOrder->orderLines[0]->itemName);
+    }
+
+    /**
+     * @return iterable<string, array{string|null, string}>
+     */
+    public static function variantNames(): iterable
+    {
+        yield 'missing' => [null, 'T-Shirt'];
+        yield 'empty' => ['', 'T-Shirt'];
+        yield 'whitespace' => ['   ', 'T-Shirt'];
+        yield 'zero' => ['0', 'T-Shirt (0)'];
+    }
+
+    /**
+     * @test
      */
     public function it_rejects_an_order_item_without_units(): void
     {
