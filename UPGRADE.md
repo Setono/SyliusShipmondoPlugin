@@ -22,6 +22,8 @@ For most installations the required changes are:
 - if you monitor the `setono:sylius-shipmondo:upload-orders` cron job, note that it now fails only when the upload
   run stops early or reports another problem that most likely hits every order (sections 6 and 28)
 - move the cancelled orders that 1.x left pending or failed to the new `cancelled` Shipmondo state (section 7)
+- note that the webhooks now reach the orders 1.x uploaded, which 1.x never shipped or paid in Sylius, and don't
+  delete the sales order of one that isn't cancelled in Sylius, or the order may be uploaded again (section 38)
 - if you override the order grid's Shipmondo state label templates, rename `dispatching.html.twig` and
   `dispatched.html.twig` (section 7)
 - run a database migration, which adds a comment to the shipment's pickup point column (section 8), a column for
@@ -200,7 +202,8 @@ nothing acted on them. In 2.x the plugin **reacts to webhooks immediately**:
   (back to `pending` via the new `reset` transition, clearing its `shipmondoId`), so the next
   `upload-orders` run re-uploads it. This only happens when the deleted sales order is the one the order
   is linked to (its `shipmondoId`); deleting a duplicate with the same order number is ignored. It is
-  deliberately *not* treated as a cancellation, since the order is uploaded again.
+  deliberately *not* treated as a cancellation, since the order is uploaded again. It reaches the orders 1.x
+  uploaded too, so read section 38 before you delete the sales order of one of them.
 - `orders / payment_captured` completes the Sylius payment(s), so the order's payment state becomes `paid`
   (orders are uploaded while either `paid` or `authorized`, so an authorized payment can be captured
   later in Shipmondo). The plugin applies Sylius's `complete` transition on the `sylius_payment` graph to each
@@ -1790,6 +1793,50 @@ Only if you extend or call the code involved:
 
 New: the `setono_sylius_shipmondo.webhooks.enabled` parameter.
 
+### 38. The webhooks reach the orders 1.x uploaded, which it never shipped or paid in Sylius
+
+1.x linked every order it uploaded to its sales order, but it only stored the webhooks it received, so it never
+shipped an order, completed its payments or cancelled its payment state in Sylius
+([#108](https://github.com/Setono/SyliusShipmondoPlugin/issues/108)). Unless your shop shipped, paid or cancelled them
+some other way, the orders 1.x uploaded are still `new`, with their shipments `ready` and their payment state `paid` or
+`authorized`. So are the orders you link by hand following section 6.
+
+**2.x finds the order a webhook belongs to by that link (section 4), so the webhooks reach these orders too**, whenever
+they arrive, which can be months after the order was packed and shipped:
+
+- `orders/create_shipment` or `orders/status_update`, once the sales order's `shipped_percent` is 100, ships the
+  order's shipments, and fulfils the order if it is paid.
+- `orders/payment_captured` completes the order's payments, so its payment state becomes `paid`, and a payment
+  plugin that captures on `complete` captures then too (section 4).
+- `orders/payment_voided` cancels the order, as an admin's cancel does, unless its payment state is `paid`: Sylius
+  gives back its stock, and the plugin deletes its sales order in Shipmondo (section 4).
+- `orders/delete` puts an order that isn't cancelled in Sylius back to `pending`.
+
+Sylius's callbacks on those transitions run as on any order, and so do your shop's: a shipment gets the day the
+webhook arrives as its shipped date, an `authorized` order's held stock is sold (taken off the variants' on hold and on
+hand) once its payment state becomes `paid`, so stock you took off by hand when the order shipped is taken off again,
+and an email you send when an order is shipped or paid goes out then. Nothing replays the webhooks 1.x received, so
+such an order changes only when a webhook about its sales order arrives, and one that never gets one stays as 1.x left
+it.
+
+**Don't delete, in Shipmondo, the sales order of such an order unless it is cancelled in Sylius.** The `orders/delete`
+webhook puts the order back to `pending`, and while it is still `new` with its payment state `paid` or `authorized`,
+the next upload run uploads it again: Shipmondo gets a second sales order for it, which could be packed and shipped a
+second time. An order with a shipment that has shipped in Sylius, e.g. through one of the webhooks above, no longer
+qualifies for upload (section 36), but most of these orders' shipments are still `ready`. The cancelled orders 1.x
+uploaded keep section 7's advice: delete their sales orders when you no longer need them.
+
+List these orders (use your order entity's class). `shipmondoId` is the id of the order's sales order in Shipmondo:
+
+```bash
+bin/console doctrine:query:dql "SELECT o.id, o.number, o.shipmondoId FROM App\Entity\Order\Order o WHERE o.shipmondoState = 'uploaded_to_shipmondo' AND o.shipmondoStateChangedAt IS NULL AND o.state = 'new'"
+```
+
+Every order it lists was uploaded by 1.x, or linked by hand following section 6, also once 2.x has uploaded orders of
+its own: an order's `shipmondoStateChangedAt` stays empty until its Shipmondo state changes after the upgrade (section
+25), and 2.x sets it whenever it changes an order's Shipmondo state, e.g. when it uploads the order. An order leaves
+the list once it is fulfilled or cancelled in Sylius, or its sales order is deleted.
+
 ### Unchanged
 
 Shipping-method / payment-method mapping otherwise behaves as in 1.x. Everything else that changed is described
@@ -1809,4 +1856,5 @@ that registering the webhooks and saving the mappings in the admin take, the rem
 shipping method, the names of the admin Shipmondo page's template variables for the payment gateways and the shipment
 templates, the payment mapping's labels for the payment gateways and their translation keys, refusing a webhooks key
 shorter than 32 bytes when registering the webhooks, the transaction id that a transaction id provider gives for the
-gateway payment, the orders that qualify for upload, and disabling the webhooks for a shop without Shipmondo Pro.
+gateway payment, the orders that qualify for upload, disabling the webhooks for a shop without Shipmondo Pro, and the
+webhooks reaching the orders 1.x uploaded.
