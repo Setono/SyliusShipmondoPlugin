@@ -1,0 +1,8 @@
+setono_sylius_shipmondo:
+    checkout:
+        pickup_point:
+            invalid: 'Het gekozen afhaalpunt kon niet worden gelezen. Kies het opnieuw.'
+            missing: 'Kies een afhaalpunt, of een andere verzendmethode.'
+    shipping_method:
+        carrier_code:
+            not_blank: 'Als levering op afhaalpunt is ingesteld, moet u een vervoerder selecteren.'

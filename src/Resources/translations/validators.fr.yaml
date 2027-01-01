@@ -1,0 +1,8 @@
+setono_sylius_shipmondo:
+    checkout:
+        pickup_point:
+            invalid: 'Le point relais choisi n''a pas pu être lu. Veuillez le choisir de nouveau.'
+            missing: 'Veuillez choisir un point relais ou un autre mode de livraison.'
+    shipping_method:
+        carrier_code:
+            not_blank: 'Lorsque la livraison en point relais est activée, vous devez sélectionner un transporteur.'

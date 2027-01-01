@@ -275,6 +275,8 @@ The plugin extends these Sylius entities via traits:
 Unit tests live in `tests/Unit/`, functional tests in `tests/Functional/` and browser tests in `tests/Playwright/`, with a full Sylius test application in `tests/Application/`.
 The test app includes custom entity implementations in `tests/Application/Model/`.
 
+`tests/Unit/Resources/TranslationsTest.php` takes the translation domains and keys from the English files, so a key added to, renamed in or removed from English fails it until each locale file follows. A locale with more plural forms than English (`pl`, `cs`, `ro`, `uk`) writes them as Symfony's standard rules, in its own order. The `Translations` helper the other unit tests use loads English only.
+
 ## Agent skills
 
 - When grilling (`/mattpocock-skills:grilling`, `/mattpocock-skills:grill-me`, `/mattpocock-skills:grill-with-docs`, and grilling inside other skills), ask via the `AskUserQuestion` tool instead of as plain chat text. The skills ask in chat on purpose and leave this to the project's CLAUDE.md ([mattpocock/skills: native question tool](https://github.com/mattpocock/skills/blob/main/.out-of-scope/native-question-tool.md)).

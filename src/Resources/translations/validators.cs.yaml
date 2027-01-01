@@ -1,0 +1,8 @@
+setono_sylius_shipmondo:
+    checkout:
+        pickup_point:
+            invalid: 'Zvolené výdejní místo nebylo možné přečíst. Zvolte ho prosím znovu.'
+            missing: 'Zvolte prosím výdejní místo, nebo jiný způsob dopravy.'
+    shipping_method:
+        carrier_code:
+            not_blank: 'Když je nastaveno doručení na výdejní místo, musíte vybrat dopravce.'
