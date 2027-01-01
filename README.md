@@ -8,7 +8,16 @@
 ## Installation
 
 ```bash
-composer require setono/sylius-shipmondo-plugin symfony/webhook
+composer require setono/sylius-shipmondo-plugin:^2.0@alpha setono/shipmondo-php-sdk:^2.0@rc symfony/webhook
+```
+
+The two stability flags are needed while the plugin and the Shipmondo SDK are pre-releases. A stability flag on the
+plugin doesn't carry over to its dependencies, so the SDK, a release candidate, needs its own `@rc`. Instead of the two
+flags, you can set `"minimum-stability": "alpha"` together with `"prefer-stable": true` in your `composer.json`, and
+run:
+
+```bash
+composer require setono/sylius-shipmondo-plugin:^2.0 symfony/webhook
 ```
 
 ### Add plugin class to your `bundles.php`
