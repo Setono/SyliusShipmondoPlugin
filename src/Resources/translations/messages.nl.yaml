@@ -15,6 +15,7 @@ setono_sylius_shipmondo:
 
     ui:
         cancelled: 'Geannuleerd'
+        delivery_address: 'Afleveradres'
         failed: 'Mislukt'
         last_upload: 'Laatste upload'
         last_upload_next_step_failed: 'Los op waardoor de upload mislukte en probeer de upload daarna opnieuw.'
@@ -28,6 +29,7 @@ setono_sylius_shipmondo:
         map_shipping_methods_information: 'Wijs uw verzendmethoden toe aan de verzendsjablonen in Shipmondo. Zo krijgen zendingen in Shipmondo automatisch een verzendsjabloon. Als er geen passend verzendsjabloon in Shipmondo is, laat het veld dan leeg.'
         missing_webhook: 'Ontbreekt: %name%'
         not_in_shipmondo: 'Niet in Shipmondo (id %id%)'
+        opening_hours: 'Openingstijden'
         payment_gateways_not_loaded: 'De betaalgateways konden niet uit Shipmondo worden geladen, dus de betaalmethoden kunnen nu niet worden toegewezen.'
         payment_method_in_shipmondo: 'Betaalmethode in Shipmondo'
         payment_method_in_sylius: 'Betaalmethode in Sylius'

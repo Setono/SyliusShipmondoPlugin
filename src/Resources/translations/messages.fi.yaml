@@ -15,6 +15,7 @@ setono_sylius_shipmondo:
 
     ui:
         cancelled: 'Peruutettu'
+        delivery_address: 'Toimitusosoite'
         failed: 'Epäonnistunut'
         last_upload: 'Viimeisin siirto'
         last_upload_next_step_failed: 'Korjaa se, mikä sai siirron epäonnistumaan, ja yritä siirtoa sitten uudelleen.'
@@ -28,6 +29,7 @@ setono_sylius_shipmondo:
         map_shipping_methods_information: 'Yhdistä toimitustapasi Shipmondon lähetyspohjiin. Näin Shipmondon lähetykset saavat lähetyspohjan automaattisesti. Jos Shipmondossa ei ole sopivaa lähetyspohjaa, jätä kenttä tyhjäksi.'
         missing_webhook: 'Puuttuu: %name%'
         not_in_shipmondo: 'Ei Shipmondossa (id %id%)'
+        opening_hours: 'Aukioloajat'
         payment_gateways_not_loaded: 'Maksuyhdyskäytäviä ei voitu ladata Shipmondosta, joten maksutapoja ei voi yhdistää nyt.'
         payment_method_in_shipmondo: 'Shipmondo-maksutapa'
         payment_method_in_sylius: 'Sylius-maksutapa'

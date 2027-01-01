@@ -15,6 +15,7 @@ setono_sylius_shipmondo:
 
     ui:
         cancelled: 'Zrušeno'
+        delivery_address: 'Doručovací adresa'
         failed: 'Neúspěšné'
         last_upload: 'Poslední nahrání'
         last_upload_next_step_failed: 'Opravte příčinu neúspěšného nahrání a pak nahrání zopakujte.'
@@ -28,6 +29,7 @@ setono_sylius_shipmondo:
         map_shipping_methods_information: 'Přiřaďte své způsoby dopravy k šablonám zásilek v Shipmondo. Díky tomu dostanou zásilky v Shipmondo šablonu zásilky automaticky. Pokud v Shipmondo žádná vhodná šablona zásilky není, nechte pole prázdné.'
         missing_webhook: 'Chybí: %name%'
         not_in_shipmondo: 'Není v Shipmondo (id %id%)'
+        opening_hours: 'Otevírací doba'
         payment_gateways_not_loaded: 'Platební brány se nepodařilo načíst ze Shipmondo, takže způsoby platby teď nelze přiřadit.'
         payment_method_in_shipmondo: 'Způsob platby v Shipmondo'
         payment_method_in_sylius: 'Způsob platby v Sylius'
