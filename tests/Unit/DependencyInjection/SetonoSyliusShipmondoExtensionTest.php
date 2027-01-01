@@ -20,12 +20,14 @@ use Setono\SyliusShipmondoPlugin\Linker\OrderLinker;
 use Setono\SyliusShipmondoPlugin\Linker\OrderLinkerInterface;
 use Setono\SyliusShipmondoPlugin\Message\Middleware\AbsorbDeleteOrderFailureMiddleware;
 use Setono\SyliusShipmondoPlugin\Model\RegisteredWebhooks;
+use Setono\SyliusShipmondoPlugin\Provider\CompositeTransactionIdProvider;
 use Setono\SyliusShipmondoPlugin\Provider\OrderIdProvider;
 use Setono\SyliusShipmondoPlugin\Provider\OrderIdProviderInterface;
 use Setono\SyliusShipmondoPlugin\Provider\PreQualifiedUploadableOrdersProvider;
 use Setono\SyliusShipmondoPlugin\Provider\PreQualifiedUploadableOrdersProviderInterface;
 use Setono\SyliusShipmondoPlugin\Provider\SetupProvider;
 use Setono\SyliusShipmondoPlugin\Provider\SetupProviderInterface;
+use Setono\SyliusShipmondoPlugin\Provider\TransactionIdProviderInterface;
 use Setono\SyliusShipmondoPlugin\Provider\UnlinkedOrdersProvider;
 use Setono\SyliusShipmondoPlugin\Provider\UnlinkedOrdersProviderInterface;
 use Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrar;
@@ -164,6 +166,7 @@ final class SetonoSyliusShipmondoExtensionTest extends AbstractExtensionTestCase
             UnlinkedOrdersProviderInterface::class => UnlinkedOrdersProvider::class,
             OrderIdProviderInterface::class => OrderIdProvider::class,
             SetupProviderInterface::class => SetupProvider::class,
+            TransactionIdProviderInterface::class => CompositeTransactionIdProvider::class,
             WebhookRegistrarInterface::class => WebhookRegistrar::class,
             OrderUploaderInterface::class => OrderUploader::class,
             OrderLinkerInterface::class => OrderLinker::class,
@@ -232,7 +235,7 @@ final class SetonoSyliusShipmondoExtensionTest extends AbstractExtensionTestCase
     /**
      * @test
      */
-    public function it_autoconfigures_data_mappers_and_webhook_handlers(): void
+    public function it_autoconfigures_data_mappers_webhook_handlers_and_transaction_id_providers(): void
     {
         $this->load();
 
@@ -240,6 +243,7 @@ final class SetonoSyliusShipmondoExtensionTest extends AbstractExtensionTestCase
 
         self::assertTrue($autoconfigured[SalesOrderDataMapperInterface::class]->hasTag('setono_sylius_shipmondo.sales_order_data_mapper'));
         self::assertTrue($autoconfigured[OrderWebhookHandlerInterface::class]->hasTag('setono_sylius_shipmondo.order_webhook_handler'));
+        self::assertTrue($autoconfigured[TransactionIdProviderInterface::class]->hasTag('setono_sylius_shipmondo.transaction_id_provider'));
     }
 
     /**

@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace Tests\Setono\SyliusShipmondoPlugin\Unit\DataMapper;
 
 use PHPUnit\Framework\TestCase;
+use Prophecy\Argument;
+use Prophecy\PhpUnit\ProphecyTrait;
+use Prophecy\Prophecy\ObjectProphecy;
 use Psr\Log\LogLevel;
 use Setono\Shipmondo\Request\SalesOrder\PaymentDetails;
 use Setono\Shipmondo\Request\SalesOrder\SalesOrderRequest;
 use Setono\SyliusShipmondoPlugin\DataMapper\PaymentDetailsSalesOrderDataMapper;
+use Setono\SyliusShipmondoPlugin\Provider\CompositeTransactionIdProvider;
 use Setono\SyliusShipmondoPlugin\Provider\SetupProvider;
+use Setono\SyliusShipmondoPlugin\Provider\TransactionIdProviderInterface;
 use Sylius\Component\Core\Model\Adjustment;
 use Sylius\Component\Core\Model\AdjustmentInterface;
 use Sylius\Component\Core\Model\OrderItem;
@@ -25,7 +30,14 @@ use Tests\Setono\SyliusShipmondoPlugin\Unit\ShipmondoApi;
 
 final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
 {
+    use ProphecyTrait;
+
     private ScriptedHttpClient $httpClient;
+
+    /**
+     * Has no providers until a test adds one, as in a shop that registers none
+     */
+    private CompositeTransactionIdProvider $transactionIdProvider;
 
     private RecordingLogger $logger;
 
@@ -34,8 +46,13 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
     protected function setUp(): void
     {
         $this->httpClient = new ScriptedHttpClient();
+        $this->transactionIdProvider = new CompositeTransactionIdProvider();
         $this->logger = new RecordingLogger();
-        $this->mapper = new PaymentDetailsSalesOrderDataMapper(new SetupProvider(ShipmondoApi::client($this->httpClient)), $this->logger);
+        $this->mapper = new PaymentDetailsSalesOrderDataMapper(
+            new SetupProvider(ShipmondoApi::client($this->httpClient)),
+            $this->transactionIdProvider,
+            $this->logger,
+        );
     }
 
     /**
@@ -50,16 +67,7 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
 
         $this->mapper->map(self::orderTotalling(14077, [self::payment(self::card(123), 14077, $state)]), $salesOrder);
 
-        self::assertEquals(new PaymentDetails(
-            amountIncludingVat: '140.77',
-            vatAmount: '0',
-            currencyCode: 'USD',
-            amountExcludingVat: '140.77',
-            authorizedAmount: '140.77',
-            vatPercent: '0',
-            paymentMethod: 'Card',
-            paymentGatewayId: '123',
-        ), $salesOrder->paymentDetails);
+        self::assertEquals(self::paymentDetailsOfAnOrderTotalling14077('140.77', 'Card', '123'), $salesOrder->paymentDetails);
         self::assertSame([], $this->logger->records);
     }
 
@@ -81,13 +89,13 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
     public function it_logs_an_error_when_the_payment_method_is_mapped_to_a_payment_gateway_that_no_longer_exists_in_shipmondo(): void
     {
         $this->httpClient->respond(200, [self::paymentGateway(122)]);
+        $payment = self::payment(self::card(123), 14077, PaymentInterface::STATE_AUTHORIZED);
+        $this->providerGiving('222', $payment);
         $salesOrder = new SalesOrderRequest();
 
-        $this->mapper->map(self::orderTotalling(14077, [
-            self::payment(self::card(123), 14077, PaymentInterface::STATE_AUTHORIZED),
-        ]), $salesOrder);
+        $this->mapper->map(self::orderTotalling(14077, [$payment]), $salesOrder);
 
-        self::assertSame('123', $salesOrder->paymentDetails?->paymentGatewayId);
+        self::assertEquals(self::paymentDetailsOfAnOrderTotalling14077('140.77', 'Card', '123', '222'), $salesOrder->paymentDetails);
         self::assertSame([[
             'level' => LogLevel::ERROR,
             'message' => 'The payment method {paymentMethod} of the order {order} is mapped to the payment gateway {paymentGateway}, which no longer exists in Shipmondo, so Shipmondo may not capture the order\'s payment. Map the payment method to an existing payment gateway, or remove the mapping, on the admin Shipmondo page',
@@ -211,13 +219,15 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
     }
 
     /**
-     * Two payment methods can be mapped to one payment gateway, e.g. cards and MobilePay through QuickPay
+     * Two payment methods can be mapped to one payment gateway, e.g. cards and MobilePay through QuickPay. One
+     * transaction id can't stand for both payments, whose sum is the authorized amount
      *
      * @test
      */
-    public function it_sums_the_gateway_payments_through_one_payment_gateway_and_names_the_largest(): void
+    public function it_sums_the_gateway_payments_through_one_payment_gateway_names_the_largest_and_sends_no_transaction_id(): void
     {
         $this->httpClient->respond(200, [self::paymentGateway(123)]);
+        $this->providerNeverAsked();
         $salesOrder = new SalesOrderRequest();
 
         $this->mapper->map(self::orderTotalling(14077, [
@@ -225,11 +235,15 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
             self::payment(self::mobilePay(123), 10077, PaymentInterface::STATE_COMPLETED),
         ]), $salesOrder);
 
-        self::assertNotNull($salesOrder->paymentDetails);
-        self::assertSame('140.77', $salesOrder->paymentDetails->authorizedAmount);
-        self::assertSame('MobilePay', $salesOrder->paymentDetails->paymentMethod);
-        self::assertSame('123', $salesOrder->paymentDetails->paymentGatewayId);
-        self::assertSame([], $this->logger->records);
+        self::assertEquals(self::paymentDetailsOfAnOrderTotalling14077('140.77', 'MobilePay', '123'), $salesOrder->paymentDetails);
+        self::assertSame([[
+            'level' => LogLevel::WARNING,
+            'message' => 'The order {order} is paid by several gateway payments through the payment gateway {paymentGateway}, but a sales order carries only one transaction id, so the order is uploaded without one',
+            'context' => [
+                'order' => '000001',
+                'paymentGateway' => 123,
+            ],
+        ]], $this->logger->records);
     }
 
     /**
@@ -239,6 +253,7 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
      */
     public function it_sends_no_payment_gateway_and_no_authorized_amount_when_the_gateway_payments_go_through_several_payment_gateways(): void
     {
+        $this->providerNeverAsked();
         $salesOrder = new SalesOrderRequest();
 
         $this->mapper->map(self::orderTotalling(14077, [
@@ -246,11 +261,7 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
             self::payment(self::card(123), 10077, PaymentInterface::STATE_AUTHORIZED),
         ]), $salesOrder);
 
-        self::assertNotNull($salesOrder->paymentDetails);
-        self::assertNull($salesOrder->paymentDetails->authorizedAmount);
-        self::assertNull($salesOrder->paymentDetails->paymentGatewayId);
-        self::assertSame('Card', $salesOrder->paymentDetails->paymentMethod);
-        self::assertSame('140.77', $salesOrder->paymentDetails->amountIncludingVat);
+        self::assertEquals(self::paymentDetailsOfAnOrderTotalling14077(null, 'Card', null), $salesOrder->paymentDetails);
         self::assertSame([], $this->httpClient->requests());
         self::assertSame([[
             'level' => LogLevel::WARNING,
@@ -272,15 +283,12 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
      */
     public function it_sends_no_payment_gateway_and_no_authorized_amount_when_no_payment_is_a_gateway_payment(Order $order, string $paymentMethod): void
     {
+        $this->providerNeverAsked();
         $salesOrder = new SalesOrderRequest();
 
         $this->mapper->map($order, $salesOrder);
 
-        self::assertNotNull($salesOrder->paymentDetails);
-        self::assertNull($salesOrder->paymentDetails->authorizedAmount);
-        self::assertNull($salesOrder->paymentDetails->paymentGatewayId);
-        self::assertSame($paymentMethod, $salesOrder->paymentDetails->paymentMethod);
-        self::assertSame('140.77', $salesOrder->paymentDetails->amountIncludingVat);
+        self::assertEquals(self::paymentDetailsOfAnOrderTotalling14077(null, $paymentMethod, null), $salesOrder->paymentDetails);
         self::assertSame([], $this->httpClient->requests());
         self::assertSame([], $this->logger->records);
     }
@@ -324,6 +332,81 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
     }
 
     /**
+     * @test
+     */
+    public function it_sends_the_transaction_id_the_providers_give_for_the_gateway_payment(): void
+    {
+        $this->httpClient->respond(200, [self::paymentGateway(123)]);
+        $payment = self::payment(self::card(123), 11077, PaymentInterface::STATE_AUTHORIZED);
+        $this->providerGiving('222', $payment);
+        $salesOrder = new SalesOrderRequest();
+
+        // the gift card is no gateway payment, so the card payment is the one gateway payment
+        $this->mapper->map(self::orderTotalling(14077, [
+            self::payment(self::giftCard(), 3000, PaymentInterface::STATE_COMPLETED),
+            $payment,
+        ]), $salesOrder);
+
+        self::assertEquals(self::paymentDetailsOfAnOrderTotalling14077('110.77', 'Card', '123', '222'), $salesOrder->paymentDetails);
+        self::assertSame([], $this->logger->records);
+    }
+
+    /**
+     * The customer's first payment failed, and Sylius added a new payment, which the customer paid with the same payment
+     * method. Only the authorized payment is a gateway payment, so the failed payment's id is never sent
+     *
+     * @test
+     */
+    public function it_sends_the_transaction_id_of_the_payment_that_paid_the_order_after_a_failed_one(): void
+    {
+        $this->httpClient->respond(200, [self::paymentGateway(123)]);
+        $failed = self::payment(self::card(123), 14077, PaymentInterface::STATE_FAILED);
+        $authorized = self::payment(self::card(123), 14077, PaymentInterface::STATE_AUTHORIZED);
+        $provider = $this->providerGiving('222', $authorized);
+        $provider->getTransactionId($failed)->shouldNotBeCalled();
+        $salesOrder = new SalesOrderRequest();
+
+        $this->mapper->map(self::orderTotalling(14077, [$failed, $authorized]), $salesOrder);
+
+        self::assertEquals(self::paymentDetailsOfAnOrderTotalling14077('140.77', 'Card', '123', '222'), $salesOrder->paymentDetails);
+        self::assertSame([], $this->logger->records);
+    }
+
+    /**
+     * e.g. a provider for another payment provider than the one that handled the payment
+     *
+     * @test
+     */
+    public function it_sends_no_transaction_id_when_the_providers_give_none_for_the_gateway_payment(): void
+    {
+        $this->httpClient->respond(200, [self::paymentGateway(123)]);
+        $payment = self::payment(self::card(123), 14077, PaymentInterface::STATE_AUTHORIZED);
+        $this->providerGiving(null, $payment);
+        $salesOrder = new SalesOrderRequest();
+
+        $this->mapper->map(self::orderTotalling(14077, [$payment]), $salesOrder);
+
+        self::assertEquals(self::paymentDetailsOfAnOrderTotalling14077('140.77', 'Card', '123'), $salesOrder->paymentDetails);
+        self::assertSame([], $this->logger->records);
+    }
+
+    /**
+     * @test
+     */
+    public function it_sends_no_transaction_id_when_the_shop_registers_no_transaction_id_provider(): void
+    {
+        $this->httpClient->respond(200, [self::paymentGateway(123)]);
+        $salesOrder = new SalesOrderRequest();
+
+        $this->mapper->map(self::orderTotalling(14077, [
+            self::payment(self::card(123), 14077, PaymentInterface::STATE_AUTHORIZED),
+        ]), $salesOrder);
+
+        self::assertEquals(self::paymentDetailsOfAnOrderTotalling14077('140.77', 'Card', '123'), $salesOrder->paymentDetails);
+        self::assertSame([], $this->logger->records);
+    }
+
+    /**
      * Only an authorized or completed payment pays the order
      *
      * @test
@@ -332,6 +415,7 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
      */
     public function it_ignores_a_payment_that_is_neither_authorized_nor_completed(string $state): void
     {
+        $this->providerNeverAsked();
         $salesOrder = new SalesOrderRequest();
 
         $this->mapper->map(self::orderTotalling(14077, [
@@ -489,6 +573,47 @@ final class PaymentDetailsSalesOrderDataMapperTest extends TestCase
         $payment->setState($state);
 
         return $payment;
+    }
+
+    /**
+     * The payment details of an order that {@see self::orderTotalling()} builds with a total of 140.77
+     */
+    private static function paymentDetailsOfAnOrderTotalling14077(
+        ?string $authorizedAmount,
+        ?string $paymentMethod,
+        ?string $paymentGatewayId,
+        ?string $transactionId = null,
+    ): PaymentDetails {
+        return new PaymentDetails(
+            amountIncludingVat: '140.77',
+            vatAmount: '0',
+            currencyCode: 'USD',
+            amountExcludingVat: '140.77',
+            authorizedAmount: $authorizedAmount,
+            vatPercent: '0',
+            paymentMethod: $paymentMethod,
+            transactionId: $transactionId,
+            paymentGatewayId: $paymentGatewayId,
+        );
+    }
+
+    /**
+     * @return ObjectProphecy<TransactionIdProviderInterface>
+     */
+    private function providerGiving(?string $transactionId, Payment $payment): ObjectProphecy
+    {
+        $provider = $this->prophesize(TransactionIdProviderInterface::class);
+        $provider->getTransactionId($payment)->willReturn($transactionId)->shouldBeCalledOnce();
+        $this->transactionIdProvider->add($provider->reveal());
+
+        return $provider;
+    }
+
+    private function providerNeverAsked(): void
+    {
+        $provider = $this->prophesize(TransactionIdProviderInterface::class);
+        $provider->getTransactionId(Argument::any())->shouldNotBeCalled();
+        $this->transactionIdProvider->add($provider->reveal());
     }
 
     private static function card(?int $paymentGateway): PaymentMethod
