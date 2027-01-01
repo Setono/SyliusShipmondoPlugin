@@ -713,6 +713,7 @@ in a service of your own (autowiring) and decorate it:
 | `Setono\SyliusShipmondoPlugin\Provider\UnlinkedOrdersProviderInterface` | `Setono\SyliusShipmondoPlugin\Provider\UnlinkedOrdersProvider` (section 25) |
 | `Setono\SyliusShipmondoPlugin\Provider\OrderIdProviderInterface` | `Setono\SyliusShipmondoPlugin\Provider\OrderIdProvider` (section 25) |
 | `Setono\SyliusShipmondoPlugin\Provider\SetupProviderInterface` | `Setono\SyliusShipmondoPlugin\Provider\SetupProvider` (section 14) |
+| `Setono\SyliusShipmondoPlugin\Provider\TransactionIdProviderInterface` | `Setono\SyliusShipmondoPlugin\Provider\CompositeTransactionIdProvider`, which asks every transaction id provider (section 35) |
 | `Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrarInterface` | `Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrar` |
 | `Setono\SyliusShipmondoPlugin\Uploader\OrderUploaderInterface` | `Setono\SyliusShipmondoPlugin\Uploader\OrderUploader` |
 | `Setono\SyliusShipmondoPlugin\Webhook\OrderResolverInterface` | `Setono\SyliusShipmondoPlugin\Webhook\OrderResolver` |
