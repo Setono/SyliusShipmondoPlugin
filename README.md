@@ -63,10 +63,34 @@ SHIPMONDO_WEBHOOKS_KEY=
 ```
 
 `SHIPMONDO_WEBHOOKS_KEY` signs the webhooks Shipmondo sends you and must be at least 32 bytes long: registering the
-webhooks refuses a shorter key and says so.
+webhooks refuses a shorter key and says so. It is needed only with the webhooks enabled, the default: Shipmondo sends
+webhooks on its Pro plan only, so without Pro, disable them (see [Without Shipmondo Pro](#without-shipmondo-pro)) and
+leave the key out.
 If several shops share a Shipmondo account, give each its own key: the webhooks are named after an id derived from it,
 and registering the webhooks in one shop replaces only that shop's.
 Without `SHIPMONDO_SANDBOX` the plugin uses the production API. Set it to `true` to use the Shipmondo sandbox instead.
+
+### Without Shipmondo Pro
+
+Shipmondo sends webhooks on its Pro plan only. On another plan, disable the webhooks:
+
+```yaml
+# config/packages/setono_sylius_shipmondo.yaml
+setono_sylius_shipmondo:
+    webhooks: false # short for webhooks: { enabled: false }
+```
+
+The plugin then receives no webhooks and registers none: the webhook endpoint, `/webhook/shipmondo`, answers 404,
+the `setono:sylius-shipmondo:register-webhooks` command and the debug webhook page are gone, and the admin's Shipmondo
+page leaves the webhooks out and asks Shipmondo for none. The plugin needs no `SHIPMONDO_WEBHOOKS_KEY` then, and
+[Register the webhooks](#register-the-webhooks) doesn't apply. The rest works as before: uploading the orders,
+deleting the sales order of a cancelled order, the pickup points and the mappings on the admin's Shipmondo page.
+
+The option is read when the container is built, so it can't come from an environment variable.
+
+A shop on Shipmondo Pro that disables the webhooks deletes its webhooks in Shipmondo first: the plugin leaves the ones
+it registered alone, and Shipmondo would go on sending them to an endpoint that answers 404. It also takes
+`setono:sylius-shipmondo:register-webhooks` out of its schedule and deploy scripts, since the command is gone.
 
 ### Several shops on one Shipmondo account
 
@@ -233,6 +257,9 @@ php bin/console doctrine:migrations:migrate
 ```
 
 ### Register the webhooks
+
+This doesn't apply with the webhooks disabled (see [Without Shipmondo Pro](#without-shipmondo-pro)). A shop on
+Shipmondo Pro that disables them deletes its webhooks in Shipmondo first, since the plugin leaves them there.
 
 Register the webhooks the plugin handles with Shipmondo, with the "Register webhooks" button on the admin's Shipmondo
 page or on the command line:

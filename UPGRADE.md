@@ -1737,6 +1737,59 @@ don't collide with a listener's joins on the order, e.g. of its shipments or pay
 If you replace `Provider\PreQualifiedUploadableOrdersProviderInterface` with a provider of your own, add both
 conditions to it.
 
+### 37. A shop without Shipmondo Pro can disable the webhooks
+
+Shipmondo sends webhooks on its Pro plan only, so on Free or Essentials the plugin's webhook parts could only fail: the
+container needed `SHIPMONDO_WEBHOOKS_KEY`, `/webhook/shipmondo` answered, and the admin Shipmondo page and
+`setono:sylius-shipmondo:register-webhooks` asked to register webhooks Shipmondo refuses
+([#115](https://github.com/Setono/SyliusShipmondoPlugin/issues/115)).
+
+The new `webhooks.enabled` option disables them. It is on by default, so nothing changes unless you set it:
+
+```yaml
+# config/packages/setono_sylius_shipmondo.yaml
+setono_sylius_shipmondo:
+    webhooks: false # short for webhooks: { enabled: false }
+```
+
+With the webhooks disabled:
+
+- **No webhook reaches the plugin.** `framework.webhook.routing` gets no `shipmondo` entry, and the plugin's
+  `Webhook\WebhookParser`, the SDK's `Setono\Shipmondo\Webhook\WebhookParser` it wraps and `Webhook\WebhookConsumer`
+  aren't registered, so `/webhook/shipmondo` and the plugin's own `/shipmondo/webhook` answer 404.
+- **Nothing registers webhooks.** `Registrar\WebhookRegistrarInterface` and its service,
+  `setono:sylius-shipmondo:register-webhooks` and the debug webhook page aren't registered. The register route of the
+  admin Shipmondo page and the debug webhook page's two routes stay in your routing, and answer 404.
+- **The admin Shipmondo page leaves the webhooks out**: no registration, no comparison and no Register webhooks button.
+  It asks Shipmondo for no webhooks, also when a registration with an endpoint is recorded, so its flash about what
+  couldn't be fetched never names them. The mappings work as before.
+- **`SHIPMONDO_WEBHOOKS_KEY` isn't needed**, and the `setono_sylius_shipmondo.webhooks.key` and
+  `setono_sylius_shipmondo.webhooks.name_prefix` parameters aren't set.
+- **The webhook handlers stay**, with `Webhook\Handler\OrderWebhookHandlers` and `Webhook\OrderResolverInterface`, and
+  so does the `registered_webhooks` resource with its table.
+
+The option is read when the container is built, so it can't come from an environment variable.
+
+**A shop on Shipmondo Pro that disables the webhooks deletes its webhooks in Shipmondo first.** The plugin leaves the
+webhooks it registered alone, and Shipmondo would go on sending them to an endpoint that answers 404. Take
+`setono:sylius-shipmondo:register-webhooks` out of your schedule and deploy scripts too (section 30), since the command
+is gone.
+
+**If you override the admin Shipmondo page's template** (`admin/shipmondo/index.html.twig`), leave the webhooks out
+while the new `webhooksEnabled` variable is false. `registeredWebhooks` and `webhookComparison` are null then, and
+the register form would answer 404.
+
+**If your own services use one of the services or parameters above**, e.g. `WebhookRegistrarInterface` or
+`setono_sylius_shipmondo.webhooks.key`, the container fails to compile while the webhooks are disabled.
+
+Only if you extend or call the code involved:
+
+| Before | Now |
+|---|---|
+| `Controller\Admin\ShipmondoController::__construct(..., WebhookRegistrarInterface $webhookRegistrar, ...)` | takes `?WebhookRegistrarInterface`, null while the webhooks are disabled |
+
+New: the `setono_sylius_shipmondo.webhooks.enabled` parameter.
+
 ### Unchanged
 
 Shipping-method / payment-method mapping otherwise behaves as in 1.x. Everything else that changed is described
@@ -1756,4 +1809,4 @@ that registering the webhooks and saving the mappings in the admin take, the rem
 shipping method, the names of the admin Shipmondo page's template variables for the payment gateways and the shipment
 templates, the payment mapping's labels for the payment gateways and their translation keys, refusing a webhooks key
 shorter than 32 bytes when registering the webhooks, the transaction id that a transaction id provider gives for the
-gateway payment, and the orders that qualify for upload.
+gateway payment, the orders that qualify for upload, and disabling the webhooks for a shop without Shipmondo Pro.

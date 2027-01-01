@@ -33,6 +33,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManager;
@@ -124,7 +125,7 @@ final class ShipmondoControllerTest extends TestCase
         $this->givenShipmondoApi();
 
         $this->twig->render(self::TEMPLATE, Argument::that(function (array $context): bool {
-            self::assertSame(['paymentMethods', 'shippingMethods', 'paymentGateways', 'shipmentTemplates', 'paymentGatewaysFetched', 'shipmentTemplatesFetched', 'stalePaymentGateways', 'staleShipmentTemplates', 'registeredWebhooks', 'webhookComparison'], array_keys($context));
+            self::assertSame(['paymentMethods', 'shippingMethods', 'paymentGateways', 'shipmentTemplates', 'paymentGatewaysFetched', 'shipmentTemplatesFetched', 'stalePaymentGateways', 'staleShipmentTemplates', 'webhooksEnabled', 'registeredWebhooks', 'webhookComparison'], array_keys($context));
             self::assertSame($this->paymentMethods, $context['paymentMethods']);
             self::assertSame($this->shippingMethods, $context['shippingMethods']);
             self::assertSame([11, 12], self::ids($context['paymentGateways']));
@@ -133,6 +134,7 @@ final class ShipmondoControllerTest extends TestCase
             self::assertTrue($context['shipmentTemplatesFetched']);
             self::assertSame([], self::staleMappings($context['stalePaymentGateways']));
             self::assertSame([], self::staleMappings($context['staleShipmentTemplates']));
+            self::assertTrue($context['webhooksEnabled']);
             self::assertSame($this->registeredWebhooks, $context['registeredWebhooks']);
             // no endpoint is recorded to compare with
             self::assertNull($context['webhookComparison']);
@@ -227,6 +229,54 @@ final class ShipmondoControllerTest extends TestCase
                 'shipmondoError' => 'Something went wrong',
             ],
         ]], $this->logger->records);
+    }
+
+    /**
+     * A shop without Shipmondo Pro disables the webhooks, and Shipmondo would refuse to list them anyway
+     *
+     * @test
+     */
+    public function it_leaves_the_webhooks_out_of_the_page_while_they_are_disabled(): void
+    {
+        $this->givenShipmondoApi();
+        $this->registeredWebhooks->setEndpoint(self::ENDPOINT);
+        $this->registeredWebhooksRepository->findLatest()->shouldNotBeCalled();
+
+        $this->twig->render(self::TEMPLATE, Argument::that(static function (array $context): bool {
+            self::assertFalse($context['webhooksEnabled']);
+            self::assertNull($context['registeredWebhooks']);
+            self::assertNull($context['webhookComparison']);
+            self::assertSame([11, 12], self::ids($context['paymentGateways']));
+            self::assertSame([21], self::ids($context['shipmentTemplates']));
+
+            return true;
+        }))->willReturn('<h1>Shipmondo</h1>')->shouldBeCalledOnce();
+
+        $response = $this->controller(webhooksEnabled: false)->index(new Request());
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        self::assertSame([], $this->session->getFlashBag()->peekAll());
+        self::assertSame([], $this->logger->records);
+    }
+
+    /**
+     * A registration with an endpoint recorded before the webhooks were disabled makes no difference
+     *
+     * @test
+     */
+    public function it_names_no_webhooks_in_what_it_could_not_fetch_while_they_are_disabled(): void
+    {
+        $this->httpClient->sendRequest(ShipmondoApi::request('GET', 'payment_gateways'))->willReturn(ShipmondoApi::empty(401));
+        $this->httpClient->sendRequest(ShipmondoApi::request('GET', 'shipment_templates'))->willReturn(ShipmondoApi::empty(401));
+        $this->registeredWebhooks->setEndpoint(self::ENDPOINT);
+        $this->givenRendered();
+
+        $this->controller(webhooksEnabled: false)->index(new Request());
+
+        self::assertSame([[
+            'message' => 'setono_sylius_shipmondo.shipmondo_data_not_fetched',
+            'parameters' => ['%reason%' => 'Shipmondo did not accept the API credentials. Check SHIPMONDO_USERNAME and SHIPMONDO_KEY, and that SHIPMONDO_SANDBOX matches the Shipmondo account they belong to.'],
+        ]], $this->session->getFlashBag()->peek('error'));
     }
 
     /**
@@ -832,6 +882,23 @@ final class ShipmondoControllerTest extends TestCase
     }
 
     /**
+     * The route stays in a shop's routing, whatever the plugin's configuration says
+     *
+     * @test
+     */
+    public function registering_the_webhooks_answers_404_while_they_are_disabled(): void
+    {
+        try {
+            $this->controller(webhooksEnabled: false)->registerWebhooks($this->registerWebhooksPost());
+            self::fail('The request was not refused');
+        } catch (NotFoundHttpException $e) {
+            self::assertSame(Response::HTTP_NOT_FOUND, $e->getStatusCode());
+        }
+
+        self::assertSame([], $this->session->getFlashBag()->peekAll());
+    }
+
+    /**
      * @return iterable<string, array{array<string, string>}>
      */
     public static function invalidCsrfTokens(): iterable
@@ -960,7 +1027,11 @@ final class ShipmondoControllerTest extends TestCase
         return self::post(['_csrf_token' => $this->csrfTokenManager->getToken(ShipmondoController::REGISTER_WEBHOOKS_CSRF_TOKEN_ID)->getValue()]);
     }
 
-    private function controller(): ShipmondoController
+    /**
+     * @param bool $webhooksEnabled false builds it as the container does while the webhooks are disabled: without a
+     *                              webhook registrar
+     */
+    private function controller(bool $webhooksEnabled = true): ShipmondoController
     {
         $container = new Container();
         $container->set('twig', $this->twig->reveal());
@@ -970,7 +1041,7 @@ final class ShipmondoControllerTest extends TestCase
 
         $controller = new ShipmondoController(
             $this->registeredWebhooksRepository->reveal(),
-            $this->webhookRegistrar->reveal(),
+            $webhooksEnabled ? $this->webhookRegistrar->reveal() : null,
             $this->paymentMethodRepository->reveal(),
             $this->shippingMethodRepository->reveal(),
             new SetupProvider(ShipmondoApi::client($this->httpClient->reveal())),

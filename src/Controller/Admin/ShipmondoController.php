@@ -29,7 +29,9 @@ use Webmozart\Assert\Assert;
 /**
  * Registering the webhooks and saving the mappings change things, so they take a POST with a CSRF token, posted as
  * _csrf_token: the page's register form posts the one for REGISTER_WEBHOOKS_CSRF_TOKEN_ID, and both mapping forms the
- * one for SAVE_MAPPINGS_CSRF_TOKEN_ID. Without a valid one the request answers 403
+ * one for SAVE_MAPPINGS_CSRF_TOKEN_ID. Without a valid one the request answers 403.
+ *
+ * Without a webhook registrar, the webhooks are disabled: the page leaves them out, and registering them answers 404
  */
 final class ShipmondoController extends AbstractController
 {
@@ -39,7 +41,7 @@ final class ShipmondoController extends AbstractController
 
     public function __construct(
         private readonly RegisteredWebhooksRepositoryInterface $registeredWebhooksRepository,
-        private readonly WebhookRegistrarInterface $webhookRegistrar,
+        private readonly ?WebhookRegistrarInterface $webhookRegistrar,
         private readonly PaymentMethodRepositoryInterface $paymentMethodRepository,
         private readonly ShippingMethodRepositoryInterface $shippingMethodRepository,
         private readonly SetupProviderInterface $setupProvider,
@@ -98,20 +100,25 @@ final class ShipmondoController extends AbstractController
             $this->logger->warning('Could not fetch the shipment templates from Shipmondo for the Shipmondo page', $shipmentTemplatesFailure->logContext());
         }
 
-        // this shop's webhooks are compared at the endpoint recorded when setono:sylius-shipmondo:register-webhooks or
-        // the Register webhooks button last registered them, so only when there is one
-        $registeredWebhooks = $this->registeredWebhooksRepository->findLatest();
-        $webhooksEndpoint = $registeredWebhooks?->getEndpoint();
+        $registeredWebhooks = null;
+        $webhooksEndpoint = null;
         $webhookComparison = null;
         $webhooksFailure = null;
 
-        if (null !== $webhooksEndpoint) {
-            try {
-                $webhookComparison = $this->webhookRegistrar->compare($webhooksEndpoint);
-            } catch (ShipmondoException $e) {
-                $webhooksFailure = ShipmondoFailure::of($e);
+        if (null !== $this->webhookRegistrar) {
+            // this shop's webhooks are compared at the endpoint recorded when setono:sylius-shipmondo:register-webhooks
+            // or the Register webhooks button last registered them, so only when there is one
+            $registeredWebhooks = $this->registeredWebhooksRepository->findLatest();
+            $webhooksEndpoint = $registeredWebhooks?->getEndpoint();
 
-                $this->logger->warning('Could not fetch this shop\'s webhooks from Shipmondo for the Shipmondo page', $webhooksFailure->logContext());
+            if (null !== $webhooksEndpoint) {
+                try {
+                    $webhookComparison = $this->webhookRegistrar->compare($webhooksEndpoint);
+                } catch (ShipmondoException $e) {
+                    $webhooksFailure = ShipmondoFailure::of($e);
+
+                    $this->logger->warning('Could not fetch this shop\'s webhooks from Shipmondo for the Shipmondo page', $webhooksFailure->logContext());
+                }
             }
         }
 
@@ -239,6 +246,8 @@ final class ShipmondoController extends AbstractController
             'shipmentTemplatesFetched' => $shipmentTemplatesFetched,
             'stalePaymentGateways' => $stalePaymentGateways,
             'staleShipmentTemplates' => $staleShipmentTemplates,
+            'webhooksEnabled' => null !== $this->webhookRegistrar,
+            // null while the webhooks are disabled
             'registeredWebhooks' => $registeredWebhooks,
             // null when no endpoint is recorded, or this shop's webhooks couldn't be fetched
             'webhookComparison' => $webhookComparison,
@@ -252,6 +261,10 @@ final class ShipmondoController extends AbstractController
      */
     public function registerWebhooks(Request $request): RedirectResponse
     {
+        if (null === $this->webhookRegistrar) {
+            throw $this->createNotFoundException('The webhooks are disabled.');
+        }
+
         $this->assertCsrfTokenValid(self::REGISTER_WEBHOOKS_CSRF_TOKEN_ID, $request);
 
         try {
