@@ -676,6 +676,35 @@ final class ShipmondoControllerTest extends FunctionalTestCase
     }
 
     /**
+     * Without the check, the button would fetch the webhooks and end in an HTTP 500
+     *
+     * @test
+     */
+    public function it_registers_no_webhooks_and_says_why_when_the_webhooks_key_is_too_short(): void
+    {
+        $webhooksKey = 'a-30-byte-key-from-1.x-shop!!!';
+        $this->useWebhooksKey($webhooksKey);
+        $this->logIn();
+        $this->openTheAdminAt('shop.example.com');
+        $form = $this->registerWebhooksForm();
+        $requestsToShipmondo = $this->shipmondo->requestLines();
+
+        $this->browser->submit($form);
+
+        self::assertResponseRedirects('/admin/shipmondo');
+        self::assertSame($requestsToShipmondo, $this->shipmondo->requestLines());
+        self::assertSame([], $this->webhookRegistrations());
+
+        $this->browser->followRedirect();
+
+        self::assertSelectorTextContains('.message.negative', 'The webhooks were not registered, because SHIPMONDO_WEBHOOKS_KEY must be at least 32 bytes long to sign them, and it is 30 bytes long. Set it to a longer key, then register the webhooks again.');
+        self::assertSelectorNotExists('.message.positive');
+        self::assertSelectorTextContains('body', self::WEBHOOKS_NOT_REGISTERED);
+        self::assertSelectorTextNotContains('body', $webhooksKey);
+        self::assertStringNotContainsString($webhooksKey, (string) json_encode($this->logs(), \JSON_PARTIAL_OUTPUT_ON_ERROR));
+    }
+
+    /**
      * @return iterable<string, array{string, string}>
      */
     public static function hostsShipmondoCannotReach(): iterable

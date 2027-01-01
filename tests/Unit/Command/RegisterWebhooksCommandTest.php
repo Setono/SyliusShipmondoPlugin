@@ -14,6 +14,7 @@ use Setono\Shipmondo\Exception\UnauthorizedException;
 use Setono\SyliusShipmondoPlugin\Command\RegisterWebhooksCommand;
 use Setono\SyliusShipmondoPlugin\Registrar\UnreachableWebhookEndpointException;
 use Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrarInterface;
+use Setono\SyliusShipmondoPlugin\Registrar\WebhooksKeyTooShortException;
 use Sylius\Component\Channel\Model\Channel;
 use Sylius\Component\Channel\Repository\ChannelRepositoryInterface;
 use Symfony\Component\Console\Command\Command;
@@ -380,6 +381,26 @@ final class RegisterWebhooksCommandTest extends TestCase
         self::assertSame('', $commandTester->getDisplay());
         self::assertStringContainsString(
             '[ERROR] The webhooks were not registered: Shipmondo can\'t reach their endpoint, https://shop.example.com/webhook/shipmondo.',
+            self::oneLine($commandTester->getErrorOutput()),
+        );
+        self::assertSame([], $this->logger->records);
+        $this->assertTheRouterContextIsPutBack();
+    }
+
+    /**
+     * @test
+     */
+    public function it_fails_and_explains_why_when_the_webhooks_key_is_too_short(): void
+    {
+        $this->channels('shop.example.com');
+        $this->webhookRegistrar->register()->willThrow(new WebhooksKeyTooShortException(30));
+
+        $commandTester = new CommandTester($this->command());
+
+        self::assertSame(Command::FAILURE, $commandTester->execute([], ['capture_stderr_separately' => true]));
+        self::assertSame('', $commandTester->getDisplay());
+        self::assertStringContainsString(
+            '[ERROR] The webhooks were not registered, because SHIPMONDO_WEBHOOKS_KEY must be at least 32 bytes long to sign them, and it is 30 bytes long. Set it to a longer key, then register the webhooks again.',
             self::oneLine($commandTester->getErrorOutput()),
         );
         self::assertSame([], $this->logger->records);

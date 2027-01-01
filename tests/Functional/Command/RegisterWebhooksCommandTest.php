@@ -173,6 +173,43 @@ final class RegisterWebhooksCommandTest extends FunctionalTestCase
     }
 
     /**
+     * Without the check, the command would fetch the webhooks and end in the SDK's uncaught exception
+     *
+     * @test
+     */
+    public function it_fails_without_asking_shipmondo_when_the_webhooks_key_is_too_short(): void
+    {
+        $webhooksKey = 'a-30-byte-key-from-1.x-shop!!!';
+        $this->useWebhooksKey($webhooksKey);
+
+        $tester = $this->executeCommand(self::COMMAND);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        $display = (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
+        self::assertStringContainsString('[ERROR] The webhooks were not registered, because SHIPMONDO_WEBHOOKS_KEY must be at least 32 bytes long to sign them, and it is 30 bytes long. Set it to a longer key, then register the webhooks again.', $display);
+        self::assertStringNotContainsString($webhooksKey, $display);
+        self::assertStringNotContainsString($webhooksKey, (string) json_encode($this->logs(), \JSON_PARTIAL_OUTPUT_ON_ERROR));
+        self::assertSame([], $this->shipmondo->requests());
+        self::assertSame([], $this->webhookRegistrations());
+    }
+
+    /**
+     * @test
+     */
+    public function it_fails_without_asking_shipmondo_when_the_webhooks_key_is_empty(): void
+    {
+        $this->useWebhooksKey('');
+
+        $tester = $this->executeCommand(self::COMMAND);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        $display = (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
+        self::assertStringContainsString('SHIPMONDO_WEBHOOKS_KEY must be at least 32 bytes long to sign them, and it is 0 bytes long.', $display);
+        self::assertSame([], $this->shipmondo->requests());
+        self::assertSame([], $this->webhookRegistrations());
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private static function webhook(int $id, string $name, string $endpoint = 'https://localhost/webhook/shipmondo'): array

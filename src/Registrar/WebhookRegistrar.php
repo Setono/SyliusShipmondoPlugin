@@ -9,6 +9,7 @@ use Setono\Shipmondo\Client\ClientInterface;
 use Setono\Shipmondo\Enum\WebhookResourceName;
 use Setono\Shipmondo\Request\Webhook\WebhookRequest;
 use Setono\Shipmondo\Response\Webhook\Webhook as WebhookResponse;
+use Setono\Shipmondo\Webhook\WebhookParser;
 use Setono\SyliusShipmondoPlugin\Model\RegisteredWebhooksInterface;
 use Setono\SyliusShipmondoPlugin\Repository\RegisteredWebhooksRepositoryInterface;
 use Setono\SyliusShipmondoPlugin\Webhook\Handler\OrderWebhookHandlers;
@@ -43,6 +44,11 @@ final readonly class WebhookRegistrar implements WebhookRegistrarInterface
      */
     public function register(): void
     {
+        // the SDK refuses such a key too, but only once the webhooks are fetched, when it builds the first missing one
+        if (strlen($this->webhooksKey) < WebhookParser::MINIMUM_KEY_LENGTH) {
+            throw new WebhooksKeyTooShortException(strlen($this->webhooksKey));
+        }
+
         $endpoint = $this->endpoint();
         if (!WebhookHost::isReachable((string) parse_url($endpoint, \PHP_URL_HOST))) {
             throw new UnreachableWebhookEndpointException($endpoint);

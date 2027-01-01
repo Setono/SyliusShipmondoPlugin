@@ -10,6 +10,7 @@ use Setono\SyliusShipmondoPlugin\Failure\ShipmondoFailure;
 use Setono\SyliusShipmondoPlugin\Registrar\UnreachableWebhookEndpointException;
 use Setono\SyliusShipmondoPlugin\Registrar\WebhookHost;
 use Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrarInterface;
+use Setono\SyliusShipmondoPlugin\Registrar\WebhooksKeyTooShortException;
 use Sylius\Component\Channel\Model\ChannelInterface;
 use Sylius\Component\Channel\Repository\ChannelRepositoryInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -83,7 +84,7 @@ final class RegisterWebhooksCommand extends Command
 
     /**
      * Fails, and says why, when it finds no hostname to register the webhooks under, when the registrar refuses the
-     * endpoint, and when Shipmondo fails
+     * endpoint or the webhooks key, and when Shipmondo fails
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
@@ -103,6 +104,14 @@ final class RegisterWebhooksCommand extends Command
             $this->webhookRegistrar->register();
         } catch (UnreachableWebhookEndpointException $e) {
             (new SymfonyStyle($input, $output))->getErrorStyle()->error($e->getMessage());
+
+            return Command::FAILURE;
+        } catch (WebhooksKeyTooShortException $e) {
+            (new SymfonyStyle($input, $output))->getErrorStyle()->error($this->translator->trans(
+                'setono_sylius_shipmondo.webhooks_not_registered_with_too_short_webhooks_key',
+                ['%length%' => $e->length, '%minimum_length%' => $e->minimumLength],
+                'flashes',
+            ));
 
             return Command::FAILURE;
         } catch (ShipmondoException $e) {

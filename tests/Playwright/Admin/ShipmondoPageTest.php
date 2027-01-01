@@ -173,6 +173,25 @@ final class ShipmondoPageTest extends BrowserTestCase
     /**
      * @test
      */
+    public function the_webhooks_are_not_registered_with_a_webhooks_key_shorter_than_32_bytes(): void
+    {
+        $this->useWebhooksKey('a-30-byte-key-from-1.x-shop!!!');
+        $this->respondWithGatewaysAndTemplates();
+        $page = $this->visitAt(self::SHOP_HOST, '/admin/shipmondo');
+
+        $this->clickAndFollowRedirects($page->getByRole('button', ['name' => 'Register webhooks']));
+
+        expect($page)->toHaveURL('http://shop.example.com/admin/shipmondo');
+        expect($this->flash('error'))->toHaveCount(1);
+        expect($this->flash('error'))->toContainText('The webhooks were not registered, because SHIPMONDO_WEBHOOKS_KEY must be at least 32 bytes long to sign them, and it is 30 bytes long. Set it to a longer key, then register the webhooks again.');
+        expect($this->flash('success'))->toHaveCount(0);
+        expect($page->getByText(self::WEBHOOKS_NOT_REGISTERED))->toBeVisible();
+        self::assertSame([], $this->shipmondo->requests('GET', 'webhooks'));
+    }
+
+    /**
+     * @test
+     */
     public function the_page_explains_the_problem_when_shipmondo_rejects_the_credentials(): void
     {
         $this->shipmondo->respond('GET', 'payment_gateways', 401, ['error' => 'Invalid API credentials']);

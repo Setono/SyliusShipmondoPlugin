@@ -88,6 +88,9 @@ For most installations the required changes are:
   Shipmondo page (section 32)
 - if you override the admin Shipmondo page's template, rename the variables that hold the payment gateways and the
   shipment templates (section 33)
+- note that registering the webhooks now refuses a `SHIPMONDO_WEBHOOKS_KEY` shorter than 32 bytes before it asks
+  Shipmondo anything, and says so, and if you register them from your own code, expect `WebhooksKeyTooShortException`
+  (section 34)
 
 The renamed SDK classes and the other class changes only matter if you extend the plugin.
 
@@ -237,7 +240,7 @@ each delivery with `SMD-*` request headers, so the registered endpoint no longer
 `resource`/`action` query parameters — **re-run `setono:sylius-shipmondo:register-webhooks`** after
 upgrading (section 18 says at which hostname). The SDK signs and verifies deliveries with HS256, which requires a key of at least 32 bytes,
 so **`SHIPMONDO_WEBHOOKS_KEY` must now be at least 32 bytes long** (a shorter key is rejected both when
-registering and when verifying).
+verifying and when registering, which section 34 describes).
 
 Because of this, the **write-only `RemoteEvent` Sylius resource/entity was removed**: the
 `setono_sylius_shipmondo__remote_event` table is no longer used and **can be dropped** (generate a
@@ -919,8 +922,8 @@ registration, which the admin's Shipmondo page reads to say when the webhooks we
 Shipmondo has registered every webhook, as 1.x did.
 
 **If you dispatch `RegisterWebhooks` from your own code:** call `WebhookRegistrarInterface::register()` instead. It
-throws `UnreachableWebhookEndpointException` (section 19) and the SDK's `ShipmondoException` as they are, not wrapped
-in a `HandlerFailedException`. **If you implement or decorate `WebhookRegistrarInterface`:** record the registration in
+throws `UnreachableWebhookEndpointException` (section 19), `WebhooksKeyTooShortException` (section 34) and the SDK's
+`ShipmondoException` as they are, not wrapped in a `HandlerFailedException`. **If you implement or decorate `WebhookRegistrarInterface`:** record the registration in
 `register()`, or call the inner registrar's, or the admin's Shipmondo page says the webhooks aren't registered. **If your Messenger routing names `RegisterWebhooks`:** remove that route, since the
 class no longer exists. Routing `CommandInterface` now routes `UploadOrder` and `DeleteOrder` only.
 
@@ -1565,6 +1568,31 @@ on (by default in debug), and lists no payment gateway or shipment template othe
 | `shipmondoPaymentMethods` | `paymentGateways` |
 | `shipmondoShipmentTemplates` | `shipmentTemplates` |
 
+### 34. Registering the webhooks refuses a webhooks key shorter than 32 bytes
+
+2.x needs a `SHIPMONDO_WEBHOOKS_KEY` of at least 32 bytes (section 4), which 1.x didn't. The SDK refuses a shorter key,
+but only once this shop's webhooks are fetched from Shipmondo, when it builds the first missing webhook, and with PHP's
+own `\InvalidArgumentException`, which neither the admin's "Register webhooks" button nor
+`setono:sylius-shipmondo:register-webhooks` caught. So with a shorter key, e.g. one kept from 1.x, the button ended in
+an HTTP 500 page and the command in an uncaught exception, and neither said which setting to change
+([#116](https://github.com/Setono/SyliusShipmondoPlugin/issues/116)).
+
+Now `WebhookRegistrar::register()` registers nothing with a webhooks key shorter than the SDK's
+`Setono\Shipmondo\Webhook\WebhookParser::MINIMUM_KEY_LENGTH`, 32 bytes, an empty key included. It throws
+`Setono\SyliusShipmondoPlugin\Registrar\WebhooksKeyTooShortException`, which carries the key's `length` in bytes and
+the `minimumLength`, never the key, before it asks Shipmondo anything, so the webhooks registered before are kept and
+no registration is recorded. The button flashes why, and the command prints the same explanation and fails: both say
+that `SHIPMONDO_WEBHOOKS_KEY` must be at least 32 bytes long, and how long it is.
+
+Shipmondo signs each webhook with the key it was registered with, so register the webhooks again right after you
+change the key. The new key also gives the shop a new shop id (section 17).
+
+**If you register the webhooks from your own code** (with `WebhookRegistrarInterface::register()`, see section 20):
+expect the exception, and give the shop a key of at least 32 bytes.
+
+New translation key: `setono_sylius_shipmondo.webhooks_not_registered_with_too_short_webhooks_key` in the `flashes`
+domain (it takes `%length%` and `%minimum_length%`).
+
 ### Unchanged
 
 Shipping-method / payment-method mapping otherwise behaves as in 1.x. Everything else that changed is described
@@ -1581,5 +1609,5 @@ Shipmondo, the `unlinked` Shipmondo state, retrying the upload of a failed order
 and showing why an order's upload didn't go through, the order id prefix, the upload run's stop rules, the PHP 8.2
 requirement with the Shipmondo SDK's 2.0.0-rc.3, registering the webhooks by their difference, the CSRF tokens
 that registering the webhooks and saving the mappings in the admin take, the reminder to map a new payment or
-shipping method, and the names of the admin Shipmondo page's template variables for the payment gateways and the
-shipment templates.
+shipping method, the names of the admin Shipmondo page's template variables for the payment gateways and the
+shipment templates, and refusing a webhooks key shorter than 32 bytes when registering the webhooks.

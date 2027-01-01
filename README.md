@@ -62,7 +62,8 @@ SHIPMONDO_WEBHOOKS_KEY=
 ###< setono/sylius-shipmondo-plugin ###
 ```
 
-`SHIPMONDO_WEBHOOKS_KEY` signs the webhooks Shipmondo sends you and must be at least 32 bytes long.
+`SHIPMONDO_WEBHOOKS_KEY` signs the webhooks Shipmondo sends you and must be at least 32 bytes long: registering the
+webhooks refuses a shorter key and says so.
 If several shops share a Shipmondo account, give each its own key: the webhooks are named after an id derived from it,
 and registering the webhooks in one shop replaces only that shop's.
 Without `SHIPMONDO_SANDBOX` the plugin uses the production API. Set it to `true` to use the Shipmondo sandbox instead.

@@ -20,6 +20,7 @@ use Setono\SyliusShipmondoPlugin\Provider\SetupProvider;
 use Setono\SyliusShipmondoPlugin\Registrar\UnreachableWebhookEndpointException;
 use Setono\SyliusShipmondoPlugin\Registrar\WebhookComparison;
 use Setono\SyliusShipmondoPlugin\Registrar\WebhookRegistrarInterface;
+use Setono\SyliusShipmondoPlugin\Registrar\WebhooksKeyTooShortException;
 use Setono\SyliusShipmondoPlugin\Repository\RegisteredWebhooksRepositoryInterface;
 use Sylius\Component\Core\Model\PaymentMethod as BasePaymentMethod;
 use Sylius\Component\Core\Model\ShippingMethod as BaseShippingMethod;
@@ -770,6 +771,27 @@ final class ShipmondoControllerTest extends TestCase
         self::assertSame([[
             'message' => 'setono_sylius_shipmondo.webhooks_not_registered_at_unreachable_endpoint',
             'parameters' => ['%endpoint%' => 'https://127.0.0.1:8000/webhook/shipmondo'],
+        ]], $this->session->getFlashBag()->peek('error'));
+        self::assertSame([], $this->logger->records);
+    }
+
+    /**
+     * @test
+     */
+    public function it_explains_that_the_webhooks_key_is_too_short(): void
+    {
+        $this->webhookRegistrar->register()->willThrow(new WebhooksKeyTooShortException(30));
+        $this->router->generate('setono_sylius_shipmondo_admin_shipmondo_index', [], UrlGeneratorInterface::ABSOLUTE_PATH)
+            ->willReturn('/admin/shipmondo')
+        ;
+
+        $response = $this->controller()->registerWebhooks($this->registerWebhooksPost());
+
+        self::assertSame('/admin/shipmondo', $response->getTargetUrl());
+        self::assertSame([], $this->session->getFlashBag()->peek('success'));
+        self::assertSame([[
+            'message' => 'setono_sylius_shipmondo.webhooks_not_registered_with_too_short_webhooks_key',
+            'parameters' => ['%length%' => 30, '%minimum_length%' => 32],
         ]], $this->session->getFlashBag()->peek('error'));
         self::assertSame([], $this->logger->records);
     }
