@@ -3,6 +3,7 @@ setono_sylius_shipmondo:
         pickup_point:
             invalid: 'Det valgte afhentningssted kunne ikke læses. Vælg det igen.'
             missing: 'Vælg et afhentningssted eller en anden fragtmetode.'
+            not_chosen: 'Fragtmetoden "%shippingMethodName%" leverer til et afhentningssted. Gå tilbage til forsendelsestrinnet, og vælg et.'
     shipping_method:
         carrier_code:
             not_blank: 'Når levering til afhentningssted er slået til, skal du vælge et fragtfirma.'

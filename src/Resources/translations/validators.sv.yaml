@@ -3,6 +3,7 @@ setono_sylius_shipmondo:
         pickup_point:
             invalid: 'Det valda utlämningsstället kunde inte läsas. Välj det igen.'
             missing: 'Välj ett utlämningsställe, eller en annan leveransmetod.'
+            not_chosen: 'Leveransmetoden "%shippingMethodName%" levererar till ett utlämningsställe. Gå tillbaka till leveranssteget och välj ett.'
     shipping_method:
         carrier_code:
             not_blank: 'När leverans till utlämningsställe är vald måste du välja en transportör.'

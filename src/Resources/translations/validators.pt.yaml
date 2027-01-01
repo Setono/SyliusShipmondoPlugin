@@ -3,6 +3,7 @@ setono_sylius_shipmondo:
         pickup_point:
             invalid: 'Não foi possível ler o ponto de recolha escolhido. Escolha-o novamente.'
             missing: 'Escolha um ponto de recolha ou outro método de envio.'
+            not_chosen: 'O método de envio "%shippingMethodName%" entrega num ponto de recolha. Volte ao passo de envio e escolha um.'
     shipping_method:
         carrier_code:
             not_blank: 'Quando a entrega em ponto de recolha está ativada, tem de selecionar uma transportadora.'

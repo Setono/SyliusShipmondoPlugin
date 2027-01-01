@@ -3,6 +3,7 @@ setono_sylius_shipmondo:
         pickup_point:
             invalid: 'Valittua noutopistettä ei voitu lukea. Valitse se uudelleen.'
             missing: 'Valitse noutopiste tai toinen toimitustapa.'
+            not_chosen: 'Toimitustapa "%shippingMethodName%" toimittaa noutopisteeseen. Palaa toimitusvaiheeseen ja valitse noutopiste.'
     shipping_method:
         carrier_code:
             not_blank: 'Kun toimitus noutopisteeseen on valittu, sinun on valittava kuljetusyhtiö.'
