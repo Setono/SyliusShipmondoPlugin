@@ -30,8 +30,8 @@ setono_sylius_shipmondo:
         missing_webhook: 'Missing: %name%'
         not_in_shipmondo: 'Not in Shipmondo (id %id%)'
         opening_hours: Opening hours
+        payment_gateway_in_shipmondo: Payment gateway in Shipmondo
         payment_gateways_not_loaded: The payment gateways could not be loaded from Shipmondo, so the payment methods can't be mapped now.
-        payment_method_in_shipmondo: Payment method in Shipmondo
         payment_method_in_sylius: Payment method in Sylius
         pending: Pending
         pickup_point_delivery: Pickup point delivery
@@ -41,7 +41,7 @@ setono_sylius_shipmondo:
         retry_upload: Retry upload
         retry_upload_to_shipmondo: Retry upload to Shipmondo
         sales_order_id: Sales order id
-        select_shipmondo_payment_method: Select payment method...
+        select_payment_gateway: Select payment gateway...
         shipment_templates_in_shipmondo: Shipment templates in Shipmondo
         shipment_templates_not_loaded: The shipment templates could not be loaded from Shipmondo, so the shipping methods can't be mapped now.
         shipmondo: Shipmondo

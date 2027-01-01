@@ -89,7 +89,8 @@ For most installations the required changes are:
 - note that creating a payment method or a shipping method in the admin now reminds the admin to map it on the admin
   Shipmondo page (section 32)
 - if you override the admin Shipmondo page's template, rename the variables that hold the payment gateways and the
-  shipment templates (section 33)
+  shipment templates. If your translations override the payment mapping's Shipmondo column header or empty option, or
+  your template reads their keys, rename those keys too: they now say payment gateway (section 33)
 - note that registering the webhooks now refuses a `SHIPMONDO_WEBHOOKS_KEY` shorter than 32 bytes before it asks
   Shipmondo anything, and says so, and if you register them from your own code, expect `WebhooksKeyTooShortException`
   (section 34)
@@ -1602,13 +1603,16 @@ New translation keys: `setono_sylius_shipmondo.payment_method_not_mapped` and
 
 New: `EventSubscriber\RemindToMapNewMethodSubscriber`.
 
-### 33. The admin Shipmondo page's template gets the payment gateways and the shipment templates under their own names
+### 33. The admin Shipmondo page calls the payment gateways and the shipment templates by their own names
 
 A Sylius payment method is mapped to a payment gateway in Shipmondo. In 1.x the admin Shipmondo page's template got the
 payment gateways as `shipmondoPaymentMethods`, though they aren't payment methods
 ([#91](https://github.com/Setono/SyliusShipmondoPlugin/issues/91)). In 2.x it gets them as `paymentGateways`, and the
 shipment templates as `shipmentTemplates`, like the other variables about them (`paymentGatewaysFetched`,
-`stalePaymentGateways`, …). The page is unchanged: the same markup, form fields and translation keys.
+`stalePaymentGateways`, …). The payment mapping's labels say payment gateway too, under new translation keys
+([#109](https://github.com/Setono/SyliusShipmondoPlugin/issues/109)): its Shipmondo column is headed "Payment gateway in
+Shipmondo" instead of "Payment method in Shipmondo", and its select's empty option reads "Select payment gateway..."
+instead of "Select payment method...". Otherwise the page is unchanged: the same markup and form fields.
 
 **If you override `@SetonoSyliusShipmondoPlugin/admin/shipmondo/index.html.twig`**, rename the variables. The old
 names are gone, with no alias, so a template that still reads them fails to render where Twig's `strict_variables` is
@@ -1618,6 +1622,15 @@ on (by default in debug), and lists no payment gateway or shipment template othe
 |---|---|
 | `shipmondoPaymentMethods` | `paymentGateways` |
 | `shipmondoShipmentTemplates` | `shipmentTemplates` |
+
+**If your own translations override the two labels, or your override of the template reads their keys**, rename the
+keys. The old keys are gone, with no alias, so a translation of yours under an old key no longer applies, and a template
+that reads one shows the key itself. Both are in the `messages` domain.
+
+| 1.x | 2.x |
+|---|---|
+| `setono_sylius_shipmondo.ui.payment_method_in_shipmondo` | `setono_sylius_shipmondo.ui.payment_gateway_in_shipmondo` |
+| `setono_sylius_shipmondo.ui.select_shipmondo_payment_method` | `setono_sylius_shipmondo.ui.select_payment_gateway` |
 
 ### 34. Registering the webhooks refuses a webhooks key shorter than 32 bytes
 
@@ -1740,6 +1753,7 @@ Shipmondo, the `unlinked` Shipmondo state, retrying the upload of a failed order
 and showing why an order's upload didn't go through, the order id prefix, the upload run's stop rules, the PHP 8.2
 requirement with the Shipmondo SDK's 2.0.0-rc.3, registering the webhooks by their difference, the CSRF tokens
 that registering the webhooks and saving the mappings in the admin take, the reminder to map a new payment or
-shipping method, the names of the admin Shipmondo page's template variables for the payment gateways and the
-shipment templates, refusing a webhooks key shorter than 32 bytes when registering the webhooks, the transaction id
-that a transaction id provider gives for the gateway payment, and the orders that qualify for upload.
+shipping method, the names of the admin Shipmondo page's template variables for the payment gateways and the shipment
+templates, the payment mapping's labels for the payment gateways and their translation keys, refusing a webhooks key
+shorter than 32 bytes when registering the webhooks, the transaction id that a transaction id provider gives for the
+gateway payment, and the orders that qualify for upload.
