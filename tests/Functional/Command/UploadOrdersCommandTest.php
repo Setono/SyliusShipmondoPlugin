@@ -6,6 +6,7 @@ namespace Tests\Setono\SyliusShipmondoPlugin\Functional\Command;
 
 use Setono\SyliusShipmondoPlugin\Event\SalesOrderMappedEvent;
 use Setono\SyliusShipmondoPlugin\Model\OrderInterface;
+use Sylius\Component\Core\OrderPaymentStates;
 use Symfony\Component\Console\Command\Command;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\FunctionalTestCase;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\PaymentDetailsTransactionIdProvider;
@@ -266,6 +267,28 @@ final class UploadOrdersCommandTest extends FunctionalTestCase
         $tester->assertCommandIsSuccessful();
         self::assertSame('', $tester->getDisplay());
         self::assertSame([], $this->shipmondo->requests());
+    }
+
+    /**
+     * Sylius 1.14 leaves the order's payment state authorized, so only its payments tell
+     *
+     * @test
+     *
+     * @dataProvider paymentCancellationsAndFailures
+     */
+    public function it_does_not_upload_an_order_whose_payment_was_cancelled_or_failed_before_its_first_upload(string $transition): void
+    {
+        $order = $this->fixtures->createOrder($this->fixtures->createCustomer(), paid: false, authorized: true);
+        $this->applyToLastPayment($order, $transition);
+        self::assertSame(OrderPaymentStates::STATE_AUTHORIZED, $this->orderRow(self::id($order))['payment_state']);
+
+        $tester = $this->executeCommand(self::COMMAND);
+        $tester->assertCommandIsSuccessful();
+        self::assertSame('', $tester->getDisplay());
+
+        self::assertSame([], $this->shipmondo->requests());
+        $row = $this->orderRow(self::id($order));
+        self::assertSame([OrderInterface::SHIPMONDO_STATE_PENDING, null], [$row['shipmondo_state'], $row['shipmondo_id']]);
     }
 
     /**

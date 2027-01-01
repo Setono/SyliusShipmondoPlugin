@@ -20,6 +20,8 @@ final class ShipmondoWebhookTest extends FunctionalTestCase
 {
     private const SHIPMONDO_ID = 37707019;
 
+    private const UPLOAD_COMMAND = 'setono:sylius-shipmondo:upload-orders';
+
     /**
      * @test
      */
@@ -192,6 +194,54 @@ final class ShipmondoWebhookTest extends FunctionalTestCase
     }
 
     /**
+     * Sylius fulfils an order only once it is paid too, so an authorized order Shipmondo shipped stays new. Uploading it
+     * again would give Shipmondo a second sales order for goods that were sent
+     *
+     * @test
+     */
+    public function it_does_not_upload_an_order_that_has_shipped_again_once_its_sales_order_is_deleted(): void
+    {
+        $order = $this->uploadedOrder(authorized: true);
+        $this->postWebhook('Orders', 'create_shipment', $this->payload('orders_create_shipment', $order));
+        self::assertResponseStatusCodeSame(200);
+
+        $this->postWebhook('Orders', 'delete', $this->payload('orders_delete', $order));
+        self::assertResponseStatusCodeSame(200);
+
+        $this->executeCommand(self::UPLOAD_COMMAND)->assertCommandIsSuccessful();
+
+        self::assertSame([], $this->shipmondo->requests());
+        $row = $this->orderRow(self::id($order));
+        self::assertSame(
+            [OrderInterface::STATE_NEW, OrderShippingStates::STATE_SHIPPED, OrderInterface::SHIPMONDO_STATE_PENDING, null],
+            [$row['state'], $row['shipping_state'], $row['shipmondo_state'], $row['shipmondo_id']],
+        );
+    }
+
+    /**
+     * Sylius 1.14 leaves the order's payment state authorized, so only its payments tell
+     *
+     * @test
+     *
+     * @dataProvider paymentCancellationsAndFailures
+     */
+    public function it_does_not_upload_an_order_whose_payment_was_cancelled_or_failed_again_once_its_sales_order_is_deleted(string $transition): void
+    {
+        $order = $this->uploadedOrder(authorized: true);
+        $this->applyToLastPayment($order, $transition);
+        self::assertSame(OrderPaymentStates::STATE_AUTHORIZED, $this->orderRow(self::id($order))['payment_state']);
+
+        $this->postWebhook('Orders', 'delete', $this->payload('orders_delete', $order));
+        self::assertResponseStatusCodeSame(200);
+
+        $this->executeCommand(self::UPLOAD_COMMAND)->assertCommandIsSuccessful();
+
+        self::assertSame([], $this->shipmondo->requests());
+        $row = $this->orderRow(self::id($order));
+        self::assertSame([OrderInterface::SHIPMONDO_STATE_PENDING, null], [$row['shipmondo_state'], $row['shipmondo_id']]);
+    }
+
+    /**
      * Shipmondo couldn't delete the sales order when the order was cancelled, so an admin deletes it in Shipmondo later
      *
      * @test
@@ -357,17 +407,6 @@ final class ShipmondoWebhookTest extends FunctionalTestCase
     {
         /** @var list<string> $states */
         $states = $this->database()->fetchFirstColumn('SELECT state FROM sylius_shipment WHERE order_id = ?', [self::id($order)]);
-
-        return $states;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function paymentStates(OrderInterface $order): array
-    {
-        /** @var list<string> $states */
-        $states = $this->database()->fetchFirstColumn('SELECT state FROM sylius_payment WHERE order_id = ? ORDER BY id', [self::id($order)]);
 
         return $states;
     }
