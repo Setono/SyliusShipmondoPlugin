@@ -1806,7 +1806,8 @@ they arrive, which can be months after the order was packed and shipped:
 
 - `orders/create_shipment` or `orders/status_update`, once the sales order's `shipped_percent` is 100, ships the
   order's shipments, and fulfils the order if it is paid.
-- `orders/payment_captured` completes the order's payments, so its payment state becomes `paid`.
+- `orders/payment_captured` completes the order's payments, so its payment state becomes `paid`, and a payment
+  plugin that captures on `complete` captures then too (section 4).
 - `orders/payment_voided` cancels the order, as an admin's cancel does, unless its payment state is `paid`: Sylius
   gives back its stock, and the plugin deletes its sales order in Shipmondo (section 4).
 - `orders/delete` puts an order that isn't cancelled in Sylius back to `pending`.
