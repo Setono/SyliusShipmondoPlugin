@@ -17,3 +17,4 @@ setono_sylius_shipmondo:
     webhooks_not_fetched: 'De webhooks van deze winkel konden niet worden opgehaald uit Shipmondo. %reason%'
     webhooks_not_registered: 'De webhooks konden niet worden geregistreerd, dus de webhooks van deze winkel in Shipmondo kunnen nog afwijken van die welke de plug-in verwerkt. Registreer ze opnieuw zodra het probleem is opgelost. %reason%'
     webhooks_not_registered_at_unreachable_endpoint: 'De webhooks zijn niet geregistreerd, omdat Shipmondo hun endpoint, %endpoint%, niet kan bereiken. Open de beheeromgeving op de hostnaam van de winkel en registreer ze daar. De eerder geregistreerde webhooks blijven behouden.'
+    webhooks_not_registered_with_too_short_webhooks_key: 'De webhooks zijn niet geregistreerd, omdat SHIPMONDO_WEBHOOKS_KEY minstens %minimum_length% bytes lang moet zijn om ze te ondertekenen, en deze is %length% bytes lang. Stel een langere sleutel in en registreer de webhooks daarna opnieuw.'

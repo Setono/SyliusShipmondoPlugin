@@ -15,6 +15,7 @@ setono_sylius_shipmondo:
 
     ui:
         cancelled: 'Avbruten'
+        delivery_address: 'Leveransadress'
         failed: 'Misslyckad'
         last_upload: 'Senaste uppladdning'
         last_upload_next_step_failed: 'Åtgärda det som fick uppladdningen att misslyckas och försök sedan ladda upp igen.'
@@ -28,6 +29,7 @@ setono_sylius_shipmondo:
         map_shipping_methods_information: 'Koppla dina leveransmetoder till fraktmallarna i Shipmondo. På så sätt får försändelser i Shipmondo en fraktmall automatiskt. Om det inte finns någon relevant fraktmall i Shipmondo, lämna fältet tomt.'
         missing_webhook: 'Saknas: %name%'
         not_in_shipmondo: 'Inte i Shipmondo (id %id%)'
+        opening_hours: 'Öppettider'
         payment_gateways_not_loaded: 'Betalningsgatewayerna kunde inte läsas in från Shipmondo, så betalningsmetoderna kan inte kopplas just nu.'
         payment_method_in_shipmondo: 'Betalningsmetod i Shipmondo'
         payment_method_in_sylius: 'Betalningsmetod i Sylius'

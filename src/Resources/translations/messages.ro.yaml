@@ -15,6 +15,7 @@ setono_sylius_shipmondo:
 
     ui:
         cancelled: 'Anulată'
+        delivery_address: 'Adresa de livrare'
         failed: 'Eșuată'
         last_upload: 'Ultima încărcare'
         last_upload_next_step_failed: 'Remediază ce a făcut încărcarea să eșueze, apoi reîncearcă încărcarea.'
@@ -28,6 +29,7 @@ setono_sylius_shipmondo:
         map_shipping_methods_information: 'Asociază metodele tale de livrare cu șabloanele de expediere din Shipmondo. Astfel, expedierilor din Shipmondo li se va atribui automat un șablon de expediere. Dacă nu există un șablon de expediere potrivit în Shipmondo, lasă câmpul gol.'
         missing_webhook: 'Lipsește: %name%'
         not_in_shipmondo: 'Nu există în Shipmondo (id %id%)'
+        opening_hours: 'Program de funcționare'
         payment_gateways_not_loaded: 'Gateway-urile de plată nu au putut fi preluate din Shipmondo, așa că metodele de plată nu pot fi asociate acum.'
         payment_method_in_shipmondo: 'Metoda de plată în Shipmondo'
         payment_method_in_sylius: 'Metoda de plată în Sylius'

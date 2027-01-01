@@ -17,3 +17,4 @@ setono_sylius_shipmondo:
     webhooks_not_fetched: 'Nem sikerült lekérni a bolt webhookjait a Shipmondo-fiókból. %reason%'
     webhooks_not_registered: 'Nem sikerült regisztrálni a webhookokat, így a bolt webhookjai a Shipmondo-fiókban még eltérhetnek azoktól, amelyeket a bővítmény kezel. Regisztráld őket újra, amint a probléma megoldódott. %reason%'
     webhooks_not_registered_at_unreachable_endpoint: 'A webhookok nem lettek regisztrálva, mert a Shipmondo nem éri el a végpontjukat (%endpoint%). Nyisd meg az adminisztrációt a bolt hosztnevén, és ott regisztráld őket. A korábban regisztrált webhookok megmaradnak.'
+    webhooks_not_registered_with_too_short_webhooks_key: 'A webhookok nem lettek regisztrálva, mert az aláírásukhoz a SHIPMONDO_WEBHOOKS_KEY értékének legalább %minimum_length% bájt hosszúnak kell lennie, a jelenlegi pedig %length% bájt hosszú. Állíts be hosszabb kulcsot, majd regisztráld újra a webhookokat.'

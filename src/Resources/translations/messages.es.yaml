@@ -15,6 +15,7 @@ setono_sylius_shipmondo:
 
     ui:
         cancelled: 'Cancelado'
+        delivery_address: 'Dirección de entrega'
         failed: 'Fallido'
         last_upload: 'Última subida'
         last_upload_next_step_failed: 'Corrija lo que hizo fallar la subida y, después, reintente la subida.'
@@ -28,6 +29,7 @@ setono_sylius_shipmondo:
         map_shipping_methods_information: 'Asocie sus métodos de envío a las plantillas de envío de Shipmondo. Así, los envíos en Shipmondo tendrán una plantilla de envío asignada automáticamente. Si no hay una plantilla de envío adecuada en Shipmondo, deje el campo vacío.'
         missing_webhook: 'Falta: %name%'
         not_in_shipmondo: 'No está en Shipmondo (id %id%)'
+        opening_hours: 'Horario de apertura'
         payment_gateways_not_loaded: 'No se pudieron cargar las pasarelas de pago de Shipmondo, así que ahora no se pueden asociar los modos de pago.'
         payment_method_in_shipmondo: 'Modo de pago en Shipmondo'
         payment_method_in_sylius: 'Modo de pago en Sylius'

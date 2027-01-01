@@ -15,6 +15,7 @@ setono_sylius_shipmondo:
 
     ui:
         cancelled: 'Annullato'
+        delivery_address: 'Indirizzo di consegna'
         failed: 'Non riuscito'
         last_upload: 'Ultimo caricamento'
         last_upload_next_step_failed: 'Correggi ciò che ha fatto fallire il caricamento, poi ritenta il caricamento.'
@@ -28,6 +29,7 @@ setono_sylius_shipmondo:
         map_shipping_methods_information: 'Associa i tuoi metodi di spedizione ai modelli di spedizione in Shipmondo. In questo modo, alle spedizioni in Shipmondo verrà assegnato automaticamente un modello di spedizione. Se in Shipmondo non c''è un modello di spedizione adatto, lascia il campo vuoto.'
         missing_webhook: 'Mancante: %name%'
         not_in_shipmondo: 'Non presente in Shipmondo (id %id%)'
+        opening_hours: 'Orari di apertura'
         payment_gateways_not_loaded: 'Non è stato possibile caricare i gateway di pagamento da Shipmondo, quindi ora non è possibile associare i metodi di pagamento.'
         payment_method_in_shipmondo: 'Metodo di pagamento in Shipmondo'
         payment_method_in_sylius: 'Metodo di pagamento in Sylius'

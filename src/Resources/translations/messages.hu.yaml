@@ -15,6 +15,7 @@ setono_sylius_shipmondo:
 
     ui:
         cancelled: 'Megszakítva'
+        delivery_address: 'Szállítási cím'
         failed: 'Sikertelen'
         last_upload: 'Utolsó feltöltés'
         last_upload_next_step_failed: 'Javítsd ki, ami miatt a feltöltés sikertelen volt, majd próbáld újra a feltöltést.'
@@ -28,6 +29,7 @@ setono_sylius_shipmondo:
         map_shipping_methods_information: 'Rendeld hozzá a szállítási módjaidat a Shipmondo-fiók szállítási sablonjaihoz. Így a Shipmondo-fiókban a küldemények automatikusan szállítási sablont kapnak. Ha nincs megfelelő szállítási sablon a Shipmondo-fiókban, hagyd üresen a mezőt.'
         missing_webhook: 'Hiányzik: %name%'
         not_in_shipmondo: 'Nincs a Shipmondo-fiókban (azonosító: %id%)'
+        opening_hours: 'Nyitvatartási idő'
         payment_gateways_not_loaded: 'Nem sikerült betölteni a fizetési átjárókat a Shipmondo-fiókból, ezért a fizetési módok most nem rendelhetők hozzá.'
         payment_method_in_shipmondo: 'Shipmondo fizetési mód'
         payment_method_in_sylius: 'Sylius fizetési mód'

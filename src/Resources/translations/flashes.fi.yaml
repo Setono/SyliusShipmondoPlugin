@@ -17,3 +17,4 @@ setono_sylius_shipmondo:
     webhooks_not_fetched: 'Tämän kaupan webhookeja ei voitu hakea Shipmondosta. %reason%'
     webhooks_not_registered: 'Webhookeja ei voitu rekisteröidä, joten tämän kaupan webhookit Shipmondossa voivat yhä poiketa niistä, joita lisäosa käsittelee. Rekisteröi ne uudelleen, kun ongelma on ratkaistu. %reason%'
     webhooks_not_registered_at_unreachable_endpoint: 'Webhookeja ei rekisteröity, koska Shipmondo ei tavoita niiden päätepistettä, %endpoint%. Avaa hallinta kaupan isäntänimellä ja rekisteröi ne siellä. Aiemmin rekisteröidyt webhookit säilytetään.'
+    webhooks_not_registered_with_too_short_webhooks_key: 'Webhookeja ei rekisteröity, koska SHIPMONDO_WEBHOOKS_KEY:n on oltava vähintään %minimum_length% tavua pitkä, jotta niitä voidaan allekirjoittaa, ja se on %length% tavua pitkä. Aseta siihen pidempi avain ja rekisteröi sitten webhookit uudelleen.'
