@@ -3,6 +3,7 @@ setono_sylius_shipmondo:
         pickup_point:
             invalid: 'A kiválasztott átvételi pontot nem sikerült beolvasni. Kérjük, válaszd ki újra.'
             missing: 'Kérjük, válassz átvételi pontot, vagy másik szállítási módot.'
+            not_chosen: 'A(z) "%shippingMethodName%" szállítási mód átvételi pontra szállít. Lépj vissza a szállítási lépéshez, és válassz egyet.'
     shipping_method:
         carrier_code:
             not_blank: 'Ha a szállítás átvételi pontra be van állítva, ki kell választanod egy futárszolgálatot.'

@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace Tests\Setono\SyliusShipmondoPlugin\Functional\Controller\Shop;
 
+use Doctrine\Persistence\ObjectRepository;
 use Psr\Http\Message\RequestInterface;
 use Setono\SyliusShipmondoPlugin\Model\OrderInterface;
 use Setono\SyliusShipmondoPlugin\Model\ShipmentInterface;
+use Setono\SyliusShipmondoPlugin\Model\ShippingMethodInterface;
+use Sylius\Abstraction\StateMachine\StateMachineInterface;
+use Sylius\Component\Core\OrderCheckoutStates;
+use Sylius\Component\Payment\PaymentTransitions;
 use Symfony\Component\DomCrawler\Crawler;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\FunctionalTestCase;
+use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShipmondoApiStub;
 use Tests\Setono\SyliusShipmondoPlugin\Functional\Support\ShopFixtures;
 use Tests\Setono\SyliusShipmondoPlugin\Support\PickupPoints;
+use Webmozart\Assert\Assert;
 
 /**
- * A customer choosing a pickup point in the checkout: the shop's pickup point endpoint and the shipping step
+ * A customer choosing a pickup point in the checkout: the shop's pickup point endpoint, the shipping step, and the
+ * checkout's later steps, where Sylius can change the shipping method, or which it reaches by skipping the shipping step
  */
 final class PickupPointTest extends FunctionalTestCase
 {
@@ -312,6 +320,160 @@ final class PickupPointTest extends FunctionalTestCase
         yield 'JSON of the wrong shape (#37)' => ['{"id":"96285"}'];
     }
 
+    /**
+     * Sylius sets the default shipping method, outside the shipping step, when the chosen one is no longer supported, e.g.
+     * because an admin disabled it
+     *
+     * @test
+     */
+    public function it_drops_the_pickup_point_when_sylius_switches_to_a_shipping_method_without_pickup_point_delivery(): void
+    {
+        $this->fixtures->createRegularShippingMethod();
+        $cart = $this->cartOfLoggedInCustomer();
+        $this->submitShippingStep(ShopFixtures::SHIPPING_METHOD_CODE, PickupPoints::JSON);
+        self::assertResponseRedirects('/en_US/checkout/select-payment');
+
+        $this->disableShippingMethod(ShopFixtures::SHIPPING_METHOD_CODE);
+        $this->submitPaymentStep();
+
+        self::assertSame(ShopFixtures::REGULAR_SHIPPING_METHOD_CODE, $this->shippingMethodOf($cart));
+        self::assertNull($this->storedPickupPoint($cart));
+
+        $this->submitCompleteStep();
+
+        $this->assertPlaced($cart);
+        self::assertArrayNotHasKey('service_point', $this->upload($cart));
+    }
+
+    /**
+     * The pickup point was chosen among the pickup points of another carrier
+     *
+     * @test
+     */
+    public function it_asks_for_a_pickup_point_at_the_complete_step_when_sylius_switches_to_another_carriers_pickup_point_delivery(): void
+    {
+        $this->fixtures->createOtherCarriersPickupPointShippingMethod();
+        $cart = $this->cartOfLoggedInCustomer();
+        $this->submitShippingStep(ShopFixtures::SHIPPING_METHOD_CODE, PickupPoints::JSON);
+        self::assertResponseRedirects('/en_US/checkout/select-payment');
+
+        $this->disableShippingMethod(ShopFixtures::SHIPPING_METHOD_CODE);
+        $this->submitPaymentStep();
+
+        self::assertSame(ShopFixtures::OTHER_CARRIERS_PICKUP_POINT_SHIPPING_METHOD_CODE, $this->shippingMethodOf($cart));
+        self::assertNull($this->storedPickupPoint($cart));
+
+        $this->submitCompleteStep();
+
+        $this->assertCompleteStepShowsError('The "PostNord pickup point" shipping method delivers to a pickup point. Please go back to the shipping step and choose one.');
+        $this->assertStillACart($cart);
+
+        // the customer goes back to the shipping step and chooses one of PostNord's pickup points
+        $pickupPoint = json_encode(PickupPoints::create('5123', 'Pakkeboks Bruuns Galleri'), \JSON_THROW_ON_ERROR);
+        $this->submitShippingStep(ShopFixtures::OTHER_CARRIERS_PICKUP_POINT_SHIPPING_METHOD_CODE, $pickupPoint);
+        self::assertResponseRedirects('/en_US/checkout/select-payment');
+        $this->submitPaymentStep();
+        $this->submitCompleteStep();
+
+        $this->assertPlaced($cart);
+        $servicePoint = $this->upload($cart)['service_point'] ?? null;
+        self::assertIsArray($servicePoint);
+        self::assertSame(['5123', 'Pakkeboks Bruuns Galleri'], [$servicePoint['id'], $servicePoint['name']]);
+    }
+
+    /**
+     * @test
+     */
+    public function it_asks_for_a_pickup_point_at_the_complete_step_when_sylius_switches_to_pickup_point_delivery(): void
+    {
+        $this->fixtures->createRegularShippingMethod();
+        $cart = $this->cartOfLoggedInCustomer();
+        $this->submitShippingStep(ShopFixtures::REGULAR_SHIPPING_METHOD_CODE, null);
+        self::assertResponseRedirects('/en_US/checkout/select-payment');
+
+        $this->disableShippingMethod(ShopFixtures::REGULAR_SHIPPING_METHOD_CODE);
+        $this->submitPaymentStep();
+
+        self::assertSame(ShopFixtures::SHIPPING_METHOD_CODE, $this->shippingMethodOf($cart));
+
+        $this->submitCompleteStep();
+
+        $this->assertCompleteStepShowsError('The "GLS pickup point" shipping method delivers to a pickup point. Please go back to the shipping step and choose one.');
+        $this->assertStillACart($cart);
+    }
+
+    /**
+     * A channel can skip the shipping step of a cart with one shipping method to choose from, and the pickup point
+     * picker is on the shipping step
+     *
+     * @test
+     */
+    public function it_does_not_skip_the_shipping_step_while_the_shipment_needs_a_pickup_point(): void
+    {
+        $this->fixtures->channel->setSkippingShippingStepAllowed(true);
+        $this->entityManager()->flush();
+        $cart = $this->cartOfLoggedInCustomer();
+
+        $this->submitAddressStep();
+
+        self::assertResponseRedirects('/en_US/checkout/select-shipping');
+        self::assertSame(OrderCheckoutStates::STATE_ADDRESSED, $this->orderRow(self::id($cart))['checkout_state']);
+
+        $this->browser->request('GET', '/en_US/checkout/select-shipping');
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString(
+            sprintf('allowedShippingMethods: ["%s"]', ShopFixtures::SHIPPING_METHOD_CODE),
+            (string) $this->browser->getResponse()->getContent(),
+        );
+
+        $this->submitShippingStep(ShopFixtures::SHIPPING_METHOD_CODE, PickupPoints::JSON);
+        self::assertResponseRedirects('/en_US/checkout/select-payment');
+        $this->submitPaymentStep();
+        $this->submitCompleteStep();
+
+        $this->assertPlaced($cart);
+        $servicePoint = $this->upload($cart)['service_point'] ?? null;
+        self::assertIsArray($servicePoint);
+        self::assertSame('96285', $servicePoint['id']);
+    }
+
+    /**
+     * Sylius decides whether to skip the shipping step after every address step, and a pickup point is chosen near the
+     * shipping address
+     *
+     * @test
+     */
+    public function it_does_not_skip_the_shipping_step_when_the_address_step_is_submitted_again_after_a_pickup_point_was_chosen(): void
+    {
+        $this->fixtures->channel->setSkippingShippingStepAllowed(true);
+        $this->entityManager()->flush();
+        $cart = $this->cartOfLoggedInCustomer();
+        $this->submitShippingStep(ShopFixtures::SHIPPING_METHOD_CODE, PickupPoints::JSON);
+        self::assertResponseRedirects('/en_US/checkout/select-payment');
+        $this->submitPaymentStep();
+
+        $this->submitAddressStep();
+
+        self::assertResponseRedirects('/en_US/checkout/select-shipping');
+        self::assertSame(OrderCheckoutStates::STATE_ADDRESSED, $this->orderRow(self::id($cart))['checkout_state']);
+    }
+
+    /**
+     * @test
+     */
+    public function it_still_skips_the_shipping_step_when_the_one_shipping_method_has_no_pickup_point_delivery(): void
+    {
+        $this->fixtures->channel->setSkippingShippingStepAllowed(true);
+        $this->fixtures->shippingMethod->setPickupPointDelivery(false);
+        $this->entityManager()->flush();
+        $cart = $this->cartOfLoggedInCustomer();
+
+        $this->submitAddressStep();
+
+        self::assertResponseRedirects('/en_US/checkout/select-payment');
+        self::assertSame(OrderCheckoutStates::STATE_SHIPPING_SKIPPED, $this->orderRow(self::id($cart))['checkout_state']);
+    }
+
     private function cartOfLoggedInCustomer(): OrderInterface
     {
         $customer = $this->fixtures->createCustomer();
@@ -341,6 +503,128 @@ final class PickupPointTest extends FunctionalTestCase
         }
 
         $this->browser->request($form->getMethod(), $form->getUri(), $values);
+    }
+
+    /**
+     * Submits the real address step form with the addresses the cart already has
+     */
+    private function submitAddressStep(): void
+    {
+        $crawler = $this->browser->request('GET', '/en_US/checkout/address');
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="sylius_checkout_address"]')->form();
+        $this->browser->request($form->getMethod(), $form->getUri(), $form->getPhpValues());
+    }
+
+    /**
+     * Submits the real payment step form with the baseline payment method
+     */
+    private function submitPaymentStep(): void
+    {
+        $crawler = $this->browser->request('GET', '/en_US/checkout/select-payment');
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="sylius_checkout_select_payment"]')->form();
+        self::choice($form, 'sylius_checkout_select_payment[payments][0][method]')->setValue(ShopFixtures::PAYMENT_METHOD_CODE);
+        $this->browser->request($form->getMethod(), $form->getUri(), $form->getPhpValues());
+        self::assertResponseRedirects('/en_US/checkout/complete');
+    }
+
+    private function submitCompleteStep(): void
+    {
+        $crawler = $this->browser->request('GET', '/en_US/checkout/complete');
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->filter('form[name="sylius_checkout_complete"]')->form();
+        $this->browser->request($form->getMethod(), $form->getUri(), $form->getPhpValues());
+    }
+
+    /**
+     * As an admin does while the customer is in the checkout
+     */
+    private function disableShippingMethod(string $code): void
+    {
+        $repository = static::getContainer()->get('sylius.repository.shipping_method');
+        Assert::isInstanceOf($repository, ObjectRepository::class);
+        $shippingMethod = $repository->findOneBy(['code' => $code]);
+        Assert::isInstanceOf($shippingMethod, ShippingMethodInterface::class);
+
+        $shippingMethod->setEnabled(false);
+        $this->entityManager()->flush();
+    }
+
+    private function shippingMethodOf(OrderInterface $cart): string
+    {
+        $code = $this->database()->fetchOne(
+            'SELECT m.code FROM sylius_shipment s JOIN sylius_shipping_method m ON m.id = s.method_id WHERE s.order_id = ?',
+            [self::id($cart)],
+        );
+        self::assertIsString($code);
+
+        return $code;
+    }
+
+    private function assertCompleteStepShowsError(string $error): void
+    {
+        $response = $this->browser->getResponse();
+        self::assertLessThan(500, $response->getStatusCode(), 'The complete step must show an error, not fail');
+        self::assertFalse($response->isRedirection(), 'The order must not be placed');
+
+        // the errors Sylius renders at the top of the complete step (form_errors(form))
+        $errors = $this->browser->getCrawler()->filter('form[name="sylius_checkout_complete"] > .sylius-validation-error');
+        self::assertStringContainsString($error, $errors->text(''), 'The error must be shown at the top of the complete step');
+    }
+
+    /**
+     * Placing an order redirects to its payment, which the baseline payment method leaves to the customer
+     */
+    private function assertPlaced(OrderInterface $cart): void
+    {
+        self::assertResponseRedirects();
+        $row = $this->orderRow(self::id($cart));
+        self::assertSame(
+            [OrderInterface::STATE_NEW, OrderCheckoutStates::STATE_COMPLETED],
+            [$row['state'], $row['checkout_state']],
+        );
+    }
+
+    private function assertStillACart(OrderInterface $cart): void
+    {
+        $row = $this->orderRow(self::id($cart));
+        self::assertSame(
+            [OrderInterface::STATE_CART, OrderCheckoutStates::STATE_PAYMENT_SELECTED],
+            [$row['state'], $row['checkout_state']],
+        );
+    }
+
+    /**
+     * Pays the placed order, as its customer does, and uploads it to Shipmondo
+     *
+     * @return array<array-key, mixed> the sales order the upload sent
+     */
+    private function upload(OrderInterface $placed): array
+    {
+        $repository = static::getContainer()->get('sylius.repository.order');
+        Assert::isInstanceOf($repository, ObjectRepository::class);
+        $order = $repository->find(self::id($placed));
+        Assert::isInstanceOf($order, OrderInterface::class);
+
+        $stateMachine = static::getContainer()->get('sylius_abstraction.state_machine');
+        Assert::isInstanceOf($stateMachine, StateMachineInterface::class);
+        foreach ($order->getPayments() as $payment) {
+            $stateMachine->apply($payment, PaymentTransitions::GRAPH, PaymentTransitions::TRANSITION_COMPLETE);
+        }
+        $this->entityManager()->flush();
+
+        $this->respondWithThePaymentGateway();
+        $this->shipmondo->respond('POST', 'sales_orders', 201, ['id' => 1001]);
+        $this->executeCommand('setono:sylius-shipmondo:upload-orders')->assertCommandIsSuccessful();
+
+        $requests = $this->shipmondo->requests('POST', 'sales_orders');
+        self::assertCount(1, $requests);
+
+        return ShipmondoApiStub::jsonBody($requests[0]);
     }
 
     private function assertShippingStepShowsError(string $error): void

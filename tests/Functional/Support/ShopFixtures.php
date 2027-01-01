@@ -68,6 +68,14 @@ final class ShopFixtures
 
     public const REGULAR_SHIPPING_METHOD_NAME = 'UPS';
 
+    /**
+     * A shipping method with pickup point delivery and another carrier, created by
+     * {@see self::createOtherCarriersPickupPointShippingMethod()}
+     */
+    public const OTHER_CARRIERS_PICKUP_POINT_SHIPPING_METHOD_CODE = 'postnord_pickup_point';
+
+    public const OTHER_CARRIERS_PICKUP_POINT_SHIPPING_METHOD_NAME = 'PostNord pickup point';
+
     public const PAYMENT_METHOD_CODE = 'bank_transfer';
 
     public const PAYMENT_METHOD_SHIPMONDO_ID = 4711;
@@ -234,6 +242,30 @@ final class ShopFixtures
         $shippingMethod->setConfiguration([self::CHANNEL_CODE => ['amount' => 900]]);
         $shippingMethod->addChannel($this->channel);
         $shippingMethod->setEnabled(true);
+
+        $this->persist($shippingMethod);
+
+        return $shippingMethod;
+    }
+
+    /**
+     * A second shipping method to the customer's country with pickup point delivery, "PostNord pickup point", with
+     * another carrier than the baseline's
+     */
+    public function createOtherCarriersPickupPointShippingMethod(): ShippingMethodInterface
+    {
+        $shippingMethod = $this->create('sylius.factory.shipping_method', ShippingMethodInterface::class);
+        $shippingMethod->setCode(self::OTHER_CARRIERS_PICKUP_POINT_SHIPPING_METHOD_CODE);
+        $shippingMethod->setCurrentLocale(self::LOCALE_CODE);
+        $shippingMethod->setFallbackLocale(self::LOCALE_CODE);
+        $shippingMethod->setName(self::OTHER_CARRIERS_PICKUP_POINT_SHIPPING_METHOD_NAME);
+        $shippingMethod->setZone($this->shippingMethod->getZone());
+        $shippingMethod->setCalculator(DefaultCalculators::FLAT_RATE);
+        $shippingMethod->setConfiguration([self::CHANNEL_CODE => ['amount' => 700]]);
+        $shippingMethod->addChannel($this->channel);
+        $shippingMethod->setEnabled(true);
+        $shippingMethod->setPickupPointDelivery(true);
+        $shippingMethod->setCarrierCode('pdk');
 
         $this->persist($shippingMethod);
 

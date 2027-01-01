@@ -3,6 +3,7 @@ setono_sylius_shipmondo:
         pickup_point:
             invalid: 'Punctul de ridicare ales nu a putut fi citit. Te rugăm să-l alegi din nou.'
             missing: 'Te rugăm să alegi un punct de ridicare sau o altă metodă de livrare.'
+            not_chosen: 'Metoda de livrare "%shippingMethodName%" livrează la un punct de ridicare. Te rugăm să revii la pasul de livrare și să alegi unul.'
     shipping_method:
         carrier_code:
             not_blank: 'Când livrarea la punct de ridicare este activată, trebuie să selectezi un curier.'
