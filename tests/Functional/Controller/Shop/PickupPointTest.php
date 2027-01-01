@@ -50,6 +50,43 @@ final class PickupPointTest extends FunctionalTestCase
     /**
      * @test
      */
+    public function it_shows_each_pickup_point_under_the_headings_delivery_address_and_opening_hours(): void
+    {
+        $this->cartOfLoggedInCustomer();
+        $this->respondWithPickupPoints();
+
+        $this->browser->request('GET', self::ENDPOINT, ['shippingMethod' => ShopFixtures::SHIPPING_METHOD_CODE]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            ['Delivery address', 'Opening hours'],
+            ['Delivery address', 'Opening hours'],
+        ], $this->pickupPointHeadings());
+    }
+
+    /**
+     * With the test application's translations/messages.da_DK.yaml
+     *
+     * @test
+     */
+    public function a_shop_translates_the_headings_of_the_pickup_points_in_its_own_translations(): void
+    {
+        $this->fixtures->addLocale('da_DK');
+        $this->cartOfLoggedInCustomer();
+        $this->respondWithPickupPoints();
+
+        $this->browser->request('GET', '/da_DK/ajax/get-pickup-points', ['shippingMethod' => ShopFixtures::SHIPPING_METHOD_CODE]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([
+            ['Udleveringssted', 'Åbent'],
+            ['Udleveringssted', 'Åbent'],
+        ], $this->pickupPointHeadings());
+    }
+
+    /**
+     * @test
+     */
     public function it_lists_the_pickup_point_the_customer_already_chose_first(): void
     {
         $cart = $this->cartOfLoggedInCustomer();
@@ -364,6 +401,18 @@ final class PickupPointTest extends FunctionalTestCase
         $json = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
 
         return $json;
+    }
+
+    /**
+     * The headings of each pickup point in the HTML the endpoint returned
+     *
+     * @return array<array-key, mixed>
+     */
+    private function pickupPointHeadings(): array
+    {
+        return (new Crawler($this->json()['html']))->filter('.ui.grid')->each(
+            static fn (Crawler $pickupPoint): array => $pickupPoint->filter('h4')->each(static fn (Crawler $heading): string => $heading->text()),
+        );
     }
 
     /**

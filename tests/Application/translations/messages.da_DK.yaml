@@ -1,0 +1,5 @@
+# The test shop's own translations of the plugin's keys
+setono_sylius_shipmondo:
+    ui:
+        delivery_address: Udleveringssted
+        opening_hours: Åbent

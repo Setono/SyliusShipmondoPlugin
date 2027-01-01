@@ -241,6 +241,18 @@ final class ShopFixtures
     }
 
     /**
+     * Makes the shop available in another locale besides its default, en_US
+     */
+    public function addLocale(string $code): void
+    {
+        $locale = $this->create('sylius.factory.locale', LocaleInterface::class);
+        $locale->setCode($code);
+        $this->channel->addLocale($locale);
+
+        $this->persist($locale, $this->channel);
+    }
+
+    /**
      * Taxes the baseline shipping method in the customer's country at the rate, e.g. 0.25 for 25 %, included in its price
      */
     public function taxShipping(float $rate): void
