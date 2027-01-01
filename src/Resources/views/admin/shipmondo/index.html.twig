@@ -43,7 +43,7 @@
                             <thead>
                             <tr>
                                 <th>{{ 'setono_sylius_shipmondo.ui.payment_method_in_sylius'|trans }}</th>
-                                <th>{{ 'setono_sylius_shipmondo.ui.payment_method_in_shipmondo'|trans }}</th>
+                                <th>{{ 'setono_sylius_shipmondo.ui.payment_gateway_in_shipmondo'|trans }}</th>
                             </tr>
                             </thead>
                             <tbody>
@@ -52,7 +52,7 @@
                                     <td>{{ paymentMethod.name }}</td>
                                     <td>
                                         <select name="payment_methods[{{ paymentMethod.id }}]" class="ui dropdown">
-                                            <option value="">{{ 'setono_sylius_shipmondo.ui.select_shipmondo_payment_method'|trans }}</option>
+                                            <option value="">{{ 'setono_sylius_shipmondo.ui.select_payment_gateway'|trans }}</option>
                                             {% for paymentGateway in paymentGateways %}
                                                 <option value="{{ paymentGateway.id }}" {% if paymentGateway.id == paymentMethod.shipmondoId %}selected{% endif %}>{{ paymentGateway.name }}</option>
                                             {% endfor %}

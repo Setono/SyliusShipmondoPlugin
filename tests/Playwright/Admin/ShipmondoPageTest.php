@@ -93,6 +93,21 @@ final class ShipmondoPageTest extends BrowserTestCase
     /**
      * @test
      */
+    public function the_payment_mapping_labels_shipmondo_s_side_as_payment_gateways(): void
+    {
+        $this->respondWithGatewaysAndTemplates();
+        $this->visit('/admin/shipmondo');
+        $form = $this->paymentMethodsForm();
+
+        expect($form->locator('thead th'))->toHaveText(['Payment method in Sylius', 'Payment gateway in Shipmondo']);
+        // the dropdown of a payment method mapped to no payment gateway shows the empty option as its placeholder
+        expect($this->mappingRow($form, 'Cash on delivery')->locator('.ui.dropdown > .text'))->toHaveExactText('Select payment gateway...');
+        expect($form)->not()->toContainText('setono_sylius_shipmondo.');
+    }
+
+    /**
+     * @test
+     */
     public function shipment_templates_are_mapped_to_a_shipping_method(): void
     {
         $this->respondWithGatewaysAndTemplates();

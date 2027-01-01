@@ -61,6 +61,30 @@ final class ShipmondoControllerTest extends FunctionalTestCase
     /**
      * @test
      */
+    public function it_labels_shipmondo_s_side_of_the_payment_mapping_as_payment_gateways(): void
+    {
+        $this->logIn();
+        $this->respondWithGatewaysAndTemplates();
+
+        $crawler = $this->browser->request('GET', '/admin/shipmondo');
+
+        self::assertResponseIsSuccessful();
+        $form = $crawler->filter('select[name^="payment_methods"]')->closest('form');
+        self::assertNotNull($form);
+        self::assertSame(
+            ['Payment method in Sylius', 'Payment gateway in Shipmondo'],
+            $form->filter('thead th')->each(static fn (Crawler $header): string => trim($header->text())),
+        );
+        self::assertSame(
+            'Select payment gateway...',
+            $crawler->filter(sprintf('select[name="payment_methods[%d]"] option[value=""]', self::id($this->fixtures->paymentMethod)))->text(),
+        );
+        self::assertSelectorTextNotContains('body', 'setono_sylius_shipmondo.');
+    }
+
+    /**
+     * @test
+     */
     public function it_still_renders_the_page_when_the_shipmondo_api_fails(): void
     {
         $this->logIn();
@@ -208,7 +232,7 @@ final class ShipmondoControllerTest extends FunctionalTestCase
         $crawler = $this->browser->request('GET', '/admin/shipmondo');
         $form = $crawler->filter('select[name^="payment_methods"]')->closest('form')?->form();
         self::assertNotNull($form);
-        // "Select payment method..." — the page says to leave it empty when there is no equivalent gateway
+        // "Select payment gateway...": the page says to leave it empty when there is no equivalent gateway
         self::choice($form, sprintf('payment_methods[%d]', self::id($this->fixtures->paymentMethod)))->setValue('');
         $this->browser->submit($form);
 
