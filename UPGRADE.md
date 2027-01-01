@@ -9,7 +9,6 @@ Shipmondo sales order when a Sylius order is cancelled.
 
 For most installations the required changes are:
 
-- define the new `SHIPMONDO_SANDBOX` environment variable (section 2)
 - make `SHIPMONDO_WEBHOOKS_KEY` at least 32 bytes long and re-run
   `setono:sylius-shipmondo:register-webhooks`, which now registers only the webhooks the plugin reacts to (section 4)
 - optionally drop the no longer used `setono_sylius_shipmondo__remote_event` table (section 4)
@@ -109,28 +108,25 @@ run:
 composer require setono/sylius-shipmondo-plugin:^2.0 -w
 ```
 
-### 2. Define the `SHIPMONDO_SANDBOX` environment variable (required)
+### 2. The `SHIPMONDO_SANDBOX` environment variable selects the Shipmondo sandbox
 
 2.x adds a `sandbox` switch that selects the Shipmondo production API or the sandbox
-(`https://sandbox.shipmondo.com`). It defaults to the `SHIPMONDO_SANDBOX` environment variable,
-which you must now define next to the existing Shipmondo variables (otherwise the container fails
-with *"Environment variable not found: SHIPMONDO_SANDBOX"*):
+(`https://sandbox.shipmondo.com`). It defaults to the `SHIPMONDO_SANDBOX` environment variable. When the variable is
+missing, empty, `false` or `0`, the plugin uses the production API, as 1.x did, so a shop that uses the production API
+needs no change. To use the sandbox, set the variable to `true`:
 
 ```dotenv
 # .env
-SHIPMONDO_USERNAME=
-SHIPMONDO_KEY=
-SHIPMONDO_WEBHOOKS_KEY=
-SHIPMONDO_SANDBOX=false   # set to true to talk to the Shipmondo sandbox
+SHIPMONDO_SANDBOX=true
 ```
 
-If you'd rather configure it explicitly instead of via the env variable:
+Or set the option in your configuration, which wins over the variable:
 
 ```yaml
 # config/packages/setono_sylius_shipmondo.yaml
 setono_sylius_shipmondo:
     api:
-        sandbox: false
+        sandbox: true
 ```
 
 ### 3. Only if you extend the plugin: update the SDK class references

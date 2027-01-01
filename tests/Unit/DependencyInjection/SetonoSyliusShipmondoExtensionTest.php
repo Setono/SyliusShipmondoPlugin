@@ -65,7 +65,7 @@ final class SetonoSyliusShipmondoExtensionTest extends AbstractExtensionTestCase
 
         $this->assertContainerBuilderHasParameter('setono_sylius_shipmondo.api.username', '%env(SHIPMONDO_USERNAME)%');
         $this->assertContainerBuilderHasParameter('setono_sylius_shipmondo.api.key', '%env(SHIPMONDO_KEY)%');
-        $this->assertContainerBuilderHasParameter('setono_sylius_shipmondo.api.sandbox', '%env(bool:SHIPMONDO_SANDBOX)%');
+        $this->assertContainerBuilderHasParameter('setono_sylius_shipmondo.api.sandbox', '%env(bool:default::SHIPMONDO_SANDBOX)%');
         $this->assertContainerBuilderHasParameter('setono_sylius_shipmondo.webhooks.key', '%env(SHIPMONDO_WEBHOOKS_KEY)%');
         $this->assertContainerBuilderHasParameter('setono_sylius_shipmondo.webhooks.name_prefix', 'Setono Sylius Shipmondo Plugin');
         $this->assertContainerBuilderHasParameter('setono_sylius_shipmondo.order_id_prefix', '');
@@ -93,6 +93,18 @@ final class SetonoSyliusShipmondoExtensionTest extends AbstractExtensionTestCase
 
         // the parameter assertion compares loosely, and null equals ''
         self::assertSame('', $this->container->getParameter('setono_sylius_shipmondo.order_id_prefix'));
+    }
+
+    /**
+     * @test
+     */
+    public function the_shipmondo_client_uses_the_sandbox_option_that_a_shop_sets_over_the_environment_variable(): void
+    {
+        $this->load(['api' => ['sandbox' => true]]);
+
+        // the parameter assertion compares loosely, and true equals the environment variable's placeholder
+        self::assertTrue($this->container->getParameter('setono_sylius_shipmondo.api.sandbox'));
+        $this->assertContainerBuilderHasServiceDefinitionWithArgument(Client::class, 2, '%setono_sylius_shipmondo.api.sandbox%');
     }
 
     /**
