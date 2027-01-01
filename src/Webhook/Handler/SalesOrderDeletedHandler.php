@@ -17,8 +17,8 @@ use Symfony\Component\Workflow\WorkflowInterface;
  * ({@see OrderCancellerInterface}), e.g. when its sales order couldn't be deleted as the order was cancelled, so an
  * admin deleted it in Shipmondo.
  *
- * Deleting a sales order in Shipmondo is intentionally *not* treated as a cancellation — cancelling an
- * order is a Sylius-side decision.
+ * Deleting a sales order in Shipmondo is intentionally *not* treated as a cancellation, since the order is uploaded
+ * again. A void is, since it ends the authorization for good ({@see SalesOrderPaymentHandler}).
  *
  * The consumer only hands it the order linked to the deleted sales order
  * ({@see \Setono\SyliusShipmondoPlugin\Webhook\OrderResolverInterface}), so neither a deleted duplicate of the order

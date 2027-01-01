@@ -17,6 +17,7 @@ use Setono\SyliusShipmondoPlugin\Webhook\RemoteEvent;
 use Sylius\Abstraction\StateMachine\StateMachineInterface;
 use Sylius\Component\Core\Model\PaymentInterface;
 use Sylius\Component\Core\OrderPaymentTransitions;
+use Sylius\Component\Order\OrderTransitions;
 use Sylius\Component\Payment\PaymentTransitions;
 use Tests\Setono\SyliusShipmondoPlugin\Unit\Webhook\WebhookPayloadFixtures;
 
@@ -62,13 +63,15 @@ final class SalesOrderPaymentHandlerTest extends TestCase
     }
 
     /**
+     * Sylius's own cancellation cancels the payments and the order's payment state
+     *
      * @test
      */
-    public function it_cancels_the_order_payment_state_on_payment_voided(): void
+    public function it_cancels_the_order_on_payment_voided(): void
     {
-        $this->stateMachine->can($this->order, OrderPaymentTransitions::GRAPH, OrderPaymentTransitions::TRANSITION_CANCEL)->willReturn(true);
-        $this->stateMachine->apply($this->order, OrderPaymentTransitions::GRAPH, OrderPaymentTransitions::TRANSITION_CANCEL)->shouldBeCalled();
-        // cancelling the payment would make Sylius spawn a replacement payment
+        $this->orderCan(cancelPaymentState: true, cancelOrder: true);
+        $this->stateMachine->apply($this->order, OrderTransitions::GRAPH, OrderTransitions::TRANSITION_CANCEL)->shouldBeCalledOnce();
+        $this->stateMachine->apply($this->order, OrderPaymentTransitions::GRAPH, Argument::any())->shouldNotBeCalled();
         $this->stateMachine->apply($this->payment, Argument::cetera())->shouldNotBeCalled();
 
         $this->handle(WebhookAction::PaymentVoided);
@@ -86,14 +89,33 @@ final class SalesOrderPaymentHandlerTest extends TestCase
     }
 
     /**
+     * The order's payment state is paid, partially paid or refunded, so Shipmondo captured something before the void
+     *
      * @test
      */
-    public function it_does_not_void_when_the_order_payment_cannot_be_cancelled(): void
+    public function it_does_not_cancel_the_order_when_its_payment_state_cannot_be_cancelled(): void
     {
-        $this->stateMachine->can($this->order, OrderPaymentTransitions::GRAPH, OrderPaymentTransitions::TRANSITION_CANCEL)->willReturn(false);
+        $this->orderCan(cancelPaymentState: false, cancelOrder: true);
         $this->stateMachine->apply(Argument::cetera())->shouldNotBeCalled();
 
         $this->handle(WebhookAction::PaymentVoided);
+    }
+
+    /**
+     * @test
+     */
+    public function it_does_not_cancel_the_order_when_the_order_cannot_be_cancelled(): void
+    {
+        $this->orderCan(cancelPaymentState: true, cancelOrder: false);
+        $this->stateMachine->apply(Argument::cetera())->shouldNotBeCalled();
+
+        $this->handle(WebhookAction::PaymentVoided);
+    }
+
+    private function orderCan(bool $cancelPaymentState, bool $cancelOrder): void
+    {
+        $this->stateMachine->can($this->order, OrderPaymentTransitions::GRAPH, OrderPaymentTransitions::TRANSITION_CANCEL)->willReturn($cancelPaymentState);
+        $this->stateMachine->can($this->order, OrderTransitions::GRAPH, OrderTransitions::TRANSITION_CANCEL)->willReturn($cancelOrder);
     }
 
     private function handle(WebhookAction $action): void
